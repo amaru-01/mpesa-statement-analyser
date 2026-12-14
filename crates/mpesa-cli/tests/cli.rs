@@ -36,3 +36,17 @@ fn prints_default_rules() {
     let out = bin().arg("--print-default-rules").output().unwrap();
     assert!(String::from_utf8_lossy(&out.stdout).contains("[[category]]"));
 }
+
+#[test]
+fn writes_html_report() {
+    let f = std::env::temp_dir().join(format!("mpesa-report-{}.html", std::process::id()));
+    let out = bin()
+        .args([FIXTURE, "--text", "--html"])
+        .arg(&f)
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let h = std::fs::read_to_string(&f).unwrap();
+    assert!(h.contains("M-Pesa statement report"));
+    std::fs::remove_file(f).ok();
+}

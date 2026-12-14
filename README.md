@@ -10,13 +10,40 @@ It reads the Safaricom M-Pesa statement PDF (including password-locked ones) and
 - top recipients
 - transaction fees paid
 - Fuliza use (drawn, repaid, fees, months used)
+- an offline HTML report with charts
 - CSV export of everything
+
+## Install
+
+**Download (no Rust needed), once the first version is released:** grab the file for your system from the
+[Releases page](https://github.com/amaru-01/mpesa-statement-analyser/releases), unpack it and run
+`mpesa-analyser` from a terminal. Check the download against `SHA256SUMS.txt` if you like.
+
+| System | File |
+|---|---|
+| Windows | `mpesa-analyser-<version>-x86_64-pc-windows-msvc.zip` |
+| macOS (Apple silicon: M1 and later) | `…-aarch64-apple-darwin.tar.gz` |
+| macOS (Intel) | `…-x86_64-apple-darwin.tar.gz` |
+| Linux | `…-x86_64-unknown-linux-gnu.tar.gz` |
+
+> **macOS warning:** the binaries are not signed or notarised, so macOS may say it "cannot be
+> opened because the developer cannot be verified". After unpacking, run
+> `xattr -d com.apple.quarantine ./mpesa-analyser` once (or right-click → Open). Windows
+> SmartScreen may also warn: choose *More info → Run anyway*. If you'd rather not trust a
+> download, build it yourself (below); the source is short.
+
+**Build from source** (needs [Rust](https://rustup.rs)):
+
+```sh
+git clone https://github.com/amaru-01/mpesa-statement-analyser
+cd mpesa-statement-analyser
+cargo build --release     # binary: target/release/mpesa-analyser
+```
 
 ## Use
 
 ```sh
-cargo build --release
-./target/release/mpesa-analyser statement.pdf
+mpesa-analyser statement.pdf
 ```
 
 If the PDF is locked you are asked for the password in the terminal (hidden, never
@@ -24,11 +51,19 @@ stored, never sent anywhere). There is deliberately no `--password` flag, so it 
 end up in your shell history.
 
 ```sh
-mpesa-analyser statement.pdf --export out/     # also write CSV files into out/
-mpesa-analyser statement.pdf --top 25          # more recipients
-mpesa-analyser statement.pdf --rules my.toml   # your own categories
-mpesa-analyser --print-default-rules > my.toml # start from the built-in rules
+mpesa-analyser statement.pdf --html report.html  # offline page with charts
+mpesa-analyser statement.pdf --export out/       # also write CSV files into out/
+mpesa-analyser statement.pdf --top 25            # more recipients
+mpesa-analyser statement.pdf --rules my.toml     # your own categories
+mpesa-analyser --print-default-rules > my.toml   # start from the built-in rules
 ```
+
+![HTML report, generated from fake sample data](docs/report-screenshot.png)
+
+*The `--html` report (this one is made from the fake fixture in `tests/fixtures/`). It is a single
+file with inline charts: no scripts, no external requests, works offline. It contains your
+recipients' names and numbers, so keep it private.* A live example:
+[`docs/sample-report.html`](docs/sample-report.html).
 
 `--export` writes `transactions.csv`, `categories.csv`, `monthly.csv`, `recipients.csv`.
 Text cells that begin with `= + - @` are prefixed with `'` so spreadsheets never run them as formulas.
@@ -86,7 +121,7 @@ cargo run -p mpesa-core --example make_fixture   # rebuild the synthetic locked 
 
 Layout: `crates/mpesa-core` (parsing, rules, analysis, export), `crates/mpesa-cli`
 (the binary), `rules/default.toml`, `tests/fixtures` (synthetic only).
-Planned: browser version via WebAssembly, HTML report.
+Planned: browser version via WebAssembly.
 
 ## Licence
 

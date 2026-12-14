@@ -8,3 +8,6 @@
 # Your own real statements live here; only the README is tracked.
 /my-statements/*
 !/my-statements/README.md
+
+# Generated reports contain personal data.
+/report*.html

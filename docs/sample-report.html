@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>M-Pesa statement report</title>
+<style>
+:root{--bg:#f6f7f5;--card:#fff;--ink:#17201b;--muted:#66726b;--line:#e1e6e2;--in:#1f8a5b;--out:#d9722b;--accent:#1f8a5b;--bad:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#101512;--card:#18201b;--ink:#e8efe9;--muted:#93a198;--line:#27322b;--in:#46c28a;--out:#f0944f;--accent:#46c28a;--bad:#ff8a80}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:26px;margin:0 0 2px}h2{font-size:17px;margin:0 0 14px}
+.muted{color:var(--muted);font-size:13px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-top:18px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:18px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.num{font-size:22px;font-weight:650;font-variant-numeric:tabular-nums}
+.bar{display:grid;grid-template-columns:minmax(120px,240px) 1fr minmax(150px,auto);gap:12px;align-items:center;padding:5px 0}
+.lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.track{background:var(--line);border-radius:6px;height:12px;overflow:hidden}
+.fill{height:100%;background:var(--accent);border-radius:6px}
+.bars.out .fill{background:var(--out)}
+.val{text-align:right;font-variant-numeric:tabular-nums}
+svg{width:100%;height:auto}svg .grid{stroke:var(--line)}svg .axis{fill:var(--muted);font-size:11px}
+svg .in{fill:var(--in)}svg .out{fill:var(--out)}
+.legend{display:flex;gap:16px;margin-bottom:6px}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+table{width:100%;border-collapse:collapse;margin-top:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}th{color:var(--muted);font-weight:500}
+ul.checks{list-style:none;padding:0;margin:0}.checks li{padding:3px 0}.checks .ok::before{content:"✔ ";color:var(--in)}.checks .bad{color:var(--bad)}.checks .bad::before{content:"⚠ "}
+footer{margin-top:26px}
+@media(max-width:620px){.bar{grid-template-columns:1fr}.val{text-align:left}}
+</style></head><body><main>
+<h1>M-Pesa statement report</h1>
+<div class="muted">01 May 2024 → 12 May 2024 · 14 completed transactions · generated locally, nothing uploaded</div>
+<div class="stats"><div class="stat"><div class="muted">Money in</div><div class="num">50,700.00</div><div class="muted">excl. Fuliza draws</div></div><div class="stat"><div class="muted">Money out</div><div class="num">9,790.00</div><div class="muted">spending + fees</div></div><div class="stat"><div class="muted">Fees paid</div><div class="num">90.00</div><div class="muted">4 charges · 0.9% of money out</div></div><div class="stat"><div class="muted">Fuliza</div><div class="num">0.00</div><div class="muted">0× drawn · 0.00 repaid · 0.00 fees · 0 month(s)</div></div></div>
+<section><h2>Money in and out by month</h2>
+<div class="legend muted"><span><i style="background:var(--in)"></i>In</span><span><i style="background:var(--out)"></i>Out (spending + fees)</span></div>
+<svg viewBox="0 0 760 280" role="img" aria-label="Money in and out by month"><line x1="56" x2="752" y1="246.0" y2="246.0" class="grid"/><text x="50" y="250.0" class="axis" text-anchor="end">0</text><line x1="56" x2="752" y1="188.0" y2="188.0" class="grid"/><text x="50" y="192.0" class="axis" text-anchor="end">13k</text><line x1="56" x2="752" y1="130.0" y2="130.0" class="grid"/><text x="50" y="134.0" class="axis" text-anchor="end">25k</text><line x1="56" x2="752" y1="72.0" y2="72.0" class="grid"/><text x="50" y="76.0" class="axis" text-anchor="end">38k</text><line x1="56" x2="752" y1="14.0" y2="14.0" class="grid"/><text x="50" y="18.0" class="axis" text-anchor="end">51k</text><rect x="369.0" y="14.0" width="34.0" height="232.0" rx="2" class="in"><title>2024-05 in: 50,700.00</title></rect><rect x="405.0" y="201.2" width="34.0" height="44.8" rx="2" class="out"><title>2024-05 out: 9,790.00</title></rect><text x="404.0" y="268" class="axis" text-anchor="middle">2024-05</text></svg><table><thead><tr><th>Month</th><th>In</th><th>Out</th><th>Net</th><th>Fees</th><th>Fuliza drawn</th></tr></thead><tbody><tr><td>2024-05</td><td>50,700.00</td><td>9,790.00</td><td>40,910.00</td><td>90.00</td><td>0.00</td></tr></tbody></table></section>
+<section><h2>Spending by category</h2><div class="bars out"><div class="bar"><div class="lbl" title="Sent to people">Sent to people</div><div class="track"><div class="fill" style="width:100.0%"></div></div><div class="val">5,500.00 <span class="muted">· 2× · 56.7%</span></div></div><div class="bar"><div class="lbl" title="Cash withdrawal">Cash withdrawal</div><div class="track"><div class="fill" style="width:36.4%"></div></div><div class="val">2,000.00 <span class="muted">· 1× · 20.6%</span></div></div><div class="bar"><div class="lbl" title="Bills (Pay Bill)">Bills (Pay Bill)</div><div class="track"><div class="fill" style="width:18.2%"></div></div><div class="val">1,000.00 <span class="muted">· 1× · 10.3%</span></div></div><div class="bar"><div class="lbl" title="Shops &amp; merchants (Till)">Shops &amp; merchants (Till)</div><div class="track"><div class="fill" style="width:14.5%"></div></div><div class="val">800.00 <span class="muted">· 1× · 8.2%</span></div></div><div class="bar"><div class="lbl" title="Pochi la Biashara">Pochi la Biashara</div><div class="track"><div class="fill" style="width:5.5%"></div></div><div class="val">300.00 <span class="muted">· 1× · 3.1%</span></div></div><div class="bar"><div class="lbl" title="Airtime &amp; data">Airtime &amp; data</div><div class="track"><div class="fill" style="width:1.8%"></div></div><div class="val">100.00 <span class="muted">· 1× · 1.0%</span></div></div></div></section>
+<section><h2>Top recipients</h2><div class="bars out"><div class="bar"><div class="lbl" title="2547***222 TEST RECIPIENT TWO">2547***222 TEST RECIPIENT TWO</div><div class="track"><div class="fill" style="width:100.0%"></div></div><div class="val">5,500.00 <span class="muted">· 2× · 56.7%</span></div></div><div class="bar"><div class="lbl" title="Agent Till 123456 - TEST AGENT">Agent Till 123456 - TEST AGENT</div><div class="track"><div class="fill" style="width:36.4%"></div></div><div class="val">2,000.00 <span class="muted">· 1× · 20.6%</span></div></div><div class="bar"><div class="lbl" title="888880 - TEST POWER CO Acc. 0000">888880 - TEST POWER CO Acc. 0000</div><div class="track"><div class="fill" style="width:18.2%"></div></div><div class="val">1,000.00 <span class="muted">· 1× · 10.3%</span></div></div><div class="bar"><div class="lbl" title="500000 - TEST SHOP">500000 - TEST SHOP</div><div class="track"><div class="fill" style="width:14.5%"></div></div><div class="val">800.00 <span class="muted">· 1× · 8.2%</span></div></div><div class="bar"><div class="lbl" title="2547***333 TEST POCHI">2547***333 TEST POCHI</div><div class="track"><div class="fill" style="width:5.5%"></div></div><div class="val">300.00 <span class="muted">· 1× · 3.1%</span></div></div><div class="bar"><div class="lbl" title="2547***000">2547***000</div><div class="track"><div class="fill" style="width:1.8%"></div></div><div class="val">100.00 <span class="muted">· 1× · 1.0%</span></div></div></div></section>
+<section><h2>Checks</h2><ul class="checks"><li class="ok">Balances reconcile (9 checks)</li><li class="ok">Totals match the statement's own SUMMARY table</li></ul></section>
+<footer class="muted">Contains personal data (recipient names and numbers). Keep this file private; do not share or commit it.
+Money in excludes Fuliza draws; money out excludes Fuliza repayments.</footer>
+</main></body></html>

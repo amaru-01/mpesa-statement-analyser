@@ -1,7 +1,8 @@
 use anyhow::{Context, Result, bail};
 use clap::Parser;
 use comfy_table::{Table, presets::UTF8_FULL_CONDENSED};
-use mpesa_core::{Report, Rules, analyse, export, parser, pdf};
+use mpesa_core::fmt::money;
+use mpesa_core::{Report, Rules, analyse, export, html, parser, pdf};
 use rust_decimal::Decimal;
 use std::path::PathBuf;
 
@@ -24,6 +25,9 @@ struct Cli {
     /// Treat FILE as already-extracted statement text instead of a PDF.
     #[arg(long)]
     text: bool,
+    /// Write a self-contained offline HTML report (charts) to this file.
+    #[arg(long, value_name = "FILE")]
+    html: Option<PathBuf>,
     /// Debug: write the raw extracted text to this file (must be inside a folder named
     /// `my-statements`, which git ignores). Contains personal data: never share it.
     #[arg(long, value_name = "FILE")]
@@ -31,26 +35,6 @@ struct Cli {
     /// Print the built-in rules (to copy and edit) and exit.
     #[arg(long)]
     print_default_rules: bool,
-}
-
-fn money(d: Decimal) -> String {
-    let s = format!("{:.2}", d.abs());
-    let (int, frac) = s.split_once('.').unwrap();
-    let mut out = String::new();
-    for (i, c) in int.chars().enumerate() {
-        if i > 0 && (int.len() - i) % 3 == 0 {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    format!(
-        "{}{out}.{frac}",
-        if d.is_sign_negative() && !d.is_zero() {
-            "-"
-        } else {
-            ""
-        }
-    )
 }
 
 fn load_text(cli: &Cli, file: &PathBuf) -> Result<String> {
@@ -232,6 +216,13 @@ fn main() -> Result<()> {
         report.check_summary(t);
     }
     print_report(&report, cli.top);
+    if let Some(p) = &cli.html {
+        std::fs::write(p, html::render(&report))?;
+        println!(
+            "\nHTML report written to {} (contains personal data; keep it private)",
+            p.display()
+        );
+    }
     if let Some(dir) = &cli.export {
         export::write_all(&report, dir)?;
         println!("\nCSV files written to {}", dir.display());
