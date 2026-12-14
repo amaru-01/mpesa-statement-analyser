@@ -185,3 +185,20 @@ fn summary_mismatch_is_detected() {
     r.check_summary((d("50700"), d("9999")));
     assert!(!r.summary_check.unwrap().matches());
 }
+
+#[test]
+fn html_report_is_self_contained_and_escaped() {
+    let p = parser::parse_statement_text(REAL_LAYOUT);
+    let mut p_rows = p.transactions;
+    p_rows[1].details = "Customer Transfer to - <script>alert(1)</script> EVIL".into();
+    let r = analyse(p_rows, vec![], &Rules::default_rules());
+    let h = mpesa_core::html::render(&r);
+    assert!(h.starts_with("<!doctype html>"));
+    assert!(!h.contains("<script"), "must contain no script tags at all");
+    assert!(h.contains("&lt;script&gt;"));
+    for bad in ["http://", "https://", "src=", "<link"] {
+        assert!(!h.contains(bad), "external reference: {bad}");
+    }
+    assert!(h.contains("Spending by category") && h.contains("Top recipients"));
+    assert!(h.contains("<svg"));
+}
