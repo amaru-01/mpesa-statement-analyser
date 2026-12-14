@@ -1,0 +1,128 @@
+SYNTHETIC LAYOUT FIXTURE - FAKE DATA FOR TESTS ONLY
+M-PESA STATEMENT
+Customer Name:
+TEST CUSTOMER
+Mobile Number:
+2547***000
+Statement Period:
+01 May 2024 - 31 May 2024
+Request Date:
+01 Jun 2024
+TRANSACTION TYPE
+PAID IN
+PAID OUT
+SEND MONEY:
+0.00
+5,500.00
+RECEIVED MONEY:
+20,700.00
+0.00
+OTHERS:
+30,000.00
+4,290.00
+TOTAL:
+50,700.00
+9,790.00
+Receipt No.
+Completion Time
+Details
+Transaction Status
+Paid In
+Withdrawn
+Balance
+TST000A000
+2024-05-01 08:00:00
+Funds received from -2547***111 TEST PAYER ONE
+Completed
+20,000.00
+20,000.00
+TST000A001
+2024-05-02 09:00:00
+Customer Transfer to -2547***222 TEST RECIPIENT TWO
+Completed
+-1,500.00
+18,500.00
+TST000A002
+2024-05-02 09:00:00
+Customer Transfer of FundsCharge
+Completed
+-22.00
+18,478.00
+TST000A003
+2024-05-03 12:00:00
+Pay Bill Online to 888880 - TEST POWER CO Acc. 0000
+Completed
+-1,000.00
+17,478.00
+TST000A004
+2024-05-03 12:00:00
+Pay Bill Charge
+Completed
+-5.00
+17,473.00
+TST000A005
+2024-05-04 13:00:00
+Merchant Payment Online to 500000 - TEST SHOP
+Completed
+-800.00
+16,673.00
+TST000A006
+2024-05-05 07:00:00
+Recharge for Customer to - 2547***000
+Completed
+-100.00
+16,573.00
+Disclaimer: this is a fake footer for tests. Dial *100# to verify.
+Statement Verification Code
+ABC123
+Page 1 of 2
+Receipt No.
+Completion Time
+Details
+Transaction Status
+Paid In
+Withdrawn
+Balance
+TST000A007
+2024-05-06 10:00:00
+Customer Payment to SmallBusiness to - 2547***333TEST POCHI
+Completed
+-300.00
+16,273.00
+TST000A008
+2024-05-07 11:00:00
+Small Business Payment to Customer via API from -2547***444TEST SELLER
+Completed
+700.00
+16,973.00
+TST000A009
+2024-05-08 15:00:00
+Customer Withdrawal At Agent Till 123456 - TEST AGENT
+Completed
+-2,000.00
+14,973.00
+TST000A010
+2024-05-08 15:00:00
+Withdrawal Charge
+Completed
+-29.00
+14,944.00
+TST000A011
+2024-05-10 16:00:00
+Business Payment from 700000- TEST EMPLOYER LIMITED Salary
+Completed
+30,000.00
+44,944.00
+TST000A012
+2024-05-12 18:00:00
+Customer Transfer to -2547***222 TEST RECIPIENT TWO
+Completed
+-4,000.00
+40,944.00
+TST000A013
+2024-05-12 18:00:00
+Customer Transfer of FundsCharge
+Completed
+-34.00
+40,910.00
+Page 2 of 2

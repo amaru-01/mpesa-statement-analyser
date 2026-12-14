@@ -54,7 +54,8 @@ The same file controls which rows count as fees and as Fuliza draws/repayments.
 - **Money in** excludes Fuliza draws (borrowed, not income). **Money out** excludes Fuliza
   repayments (settling a loan, not spending) but includes fees.
 - Amounts use exact decimals, never floats.
-- **Balance check**: every balance must follow from the previous row. If rows were
+- **Checks**: balances must follow row by row (rows with the same timestamp may be in any
+  order), and the paid-in / paid-out totals must equal the statement's SUMMARY. If rows were
   misread or are missing, the report says so instead of quietly showing wrong totals.
 
 ## Privacy
@@ -65,13 +66,15 @@ No network code, no telemetry, no temp files. `*.pdf` and export folders are in
 
 ## Status and limits
 
-- The parser was written against the documented column layout
-  (`Receipt No | Completion Time | Details | Status | Paid In | Withdrawn | Balance`) and a
-  synthetic statement. **Safaricom's exact wording and PDF text layout vary over time and
-  have not been verified against a real statement yet.** If your numbers look off, the balance
-  check will usually tell you; please open an issue describing the problem *without* pasting
-  real details.
-- The statement's SUMMARY table is not used as a checksum yet.
+- Tested against one real statement layout (one cell per line, a signed amount plus balance
+  per row) and a synthetic copy of it. Older layouts with separate Paid In / Withdrawn columns
+  are also handled but only tested on synthetic data. Safaricom's wording and layout change
+  over time. If your numbers look off, the two built-in checks will usually say so: every balance
+  must follow from the previous one, and totals must match the statement's own SUMMARY `TOTAL:`.
+  Please open an issue describing the problem *without* pasting real details.
+- Debugging a layout: `--dump-text my-statements/dump.txt` saves the raw extracted text (only
+  inside a folder named `my-statements`, which git ignores). It contains personal data: never
+  share it. Edit it into a fake copy if you want to report a bug.
 - Scanned/image-only PDFs are not supported (no OCR).
 
 ## Development

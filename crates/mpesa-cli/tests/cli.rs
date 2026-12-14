@@ -26,7 +26,7 @@ fn analyses_text_fixture_and_exports_csv() {
     assert!(stdout.contains("Sent to people"));
     assert!(stdout.contains("Fees paid: 110.00"));
     assert!(stdout.contains("Fuliza: drawn 1,000.00"));
-    assert!(stdout.contains("all 24 rows reconcile"));
+    assert!(stdout.contains("all balances reconcile"));
     assert!(dir.join("monthly.csv").exists());
     std::fs::remove_dir_all(dir).ok();
 }

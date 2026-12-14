@@ -24,6 +24,10 @@ struct Cli {
     /// Treat FILE as already-extracted statement text instead of a PDF.
     #[arg(long)]
     text: bool,
+    /// Debug: write the raw extracted text to this file (must be inside a folder named
+    /// `my-statements`, which git ignores). Contains personal data: never share it.
+    #[arg(long, value_name = "FILE")]
+    dump_text: Option<PathBuf>,
     /// Print the built-in rules (to copy and edit) and exit.
     #[arg(long)]
     print_default_rules: bool,
@@ -155,11 +159,27 @@ fn print_report(r: &Report, top: usize) {
     let c = &r.balance_check;
     if c.rows_checked > 0 {
         if c.mismatches == 0 {
-            println!("Balance check: all {} rows reconcile ✔", c.rows_checked);
+            println!(
+                "Balance check: all balances reconcile ✔ ({} checks)",
+                c.rows_checked
+            );
         } else {
             println!(
-                "Balance check: {} of {} rows do NOT reconcile — some rows may be missing or misread",
+                "Balance check: {} of {} checks FAILED — some rows may be missing or misread",
                 c.mismatches, c.rows_checked
+            );
+        }
+    }
+    if let Some(s) = &r.summary_check {
+        if s.matches() {
+            println!("Summary check: totals match the statement's own SUMMARY table ✔");
+        } else {
+            println!(
+                "Summary check: statement says in {} / out {}, we parsed in {} / out {} — rows may be missing or misread",
+                money(s.stated_in),
+                money(s.stated_out),
+                money(s.parsed_in),
+                money(s.parsed_out)
             );
         }
     }
@@ -188,11 +208,29 @@ fn main() -> Result<()> {
         None => Rules::default_rules(),
     };
     let text = load_text(&cli, &file)?;
+    if let Some(p) = &cli.dump_text {
+        let inside = std::fs::canonicalize(p.parent().unwrap_or(std::path::Path::new(".")))
+            .map(|d| d.components().any(|c| c.as_os_str() == "my-statements"))
+            .unwrap_or(false);
+        if !inside {
+            bail!("--dump-text must write inside a folder named my-statements (it is gitignored)");
+        }
+        std::fs::write(p, &text)?;
+        eprintln!(
+            "Raw text written to {} (contains personal data; keep it local)",
+            p.display()
+        );
+    }
     let parsed = parser::parse_statement_text(&text);
     if parsed.transactions.is_empty() {
-        bail!("no transactions found; is this an M-Pesa detailed statement?");
+        bail!(
+            "no transactions found; is this an M-Pesa detailed statement? (debug with --dump-text my-statements/dump.txt)"
+        );
     }
-    let report = analyse(parsed.transactions, parsed.skipped, &rules);
+    let mut report = analyse(parsed.transactions, parsed.skipped, &rules);
+    if let Some(t) = parsed.summary_total {
+        report.check_summary(t);
+    }
     print_report(&report, cli.top);
     if let Some(dir) = &cli.export {
         export::write_all(&report, dir)?;

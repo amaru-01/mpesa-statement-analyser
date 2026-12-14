@@ -14,6 +14,15 @@ pub struct Keywords {
 }
 
 #[derive(Debug, Deserialize, Default, Clone)]
+pub struct FeeRules {
+    #[serde(default)]
+    pub keywords: Vec<String>,
+    /// Details containing any of these are never fees (e.g. "recharge" contains "charge").
+    #[serde(default)]
+    pub exclude: Vec<String>,
+}
+
+#[derive(Debug, Deserialize, Default, Clone)]
 pub struct FulizaRules {
     #[serde(default)]
     pub draw: Vec<String>,
@@ -43,7 +52,7 @@ pub struct CategoryRule {
 #[derive(Debug, Deserialize, Clone)]
 pub struct Rules {
     #[serde(default)]
-    pub fees: Keywords,
+    pub fees: FeeRules,
     #[serde(default)]
     pub fuliza: FulizaRules,
     #[serde(default)]
@@ -81,7 +90,7 @@ impl Rules {
             Kind::FulizaDraw
         } else if outgoing && any(&d, &self.fuliza.repay) {
             Kind::FulizaRepay
-        } else if outgoing && any(&d, &self.fees.keywords) {
+        } else if outgoing && any(&d, &self.fees.keywords) && !any(&d, &self.fees.exclude) {
             Kind::Fee
         } else if outgoing {
             Kind::Spend
@@ -130,8 +139,12 @@ impl Rules {
 /// Who the money went to / came from, taken after the last "to" / "from" / "at".
 pub fn counterparty(details: &str) -> String {
     static R: OnceLock<Regex> = OnceLock::new();
+    static GLUED: OnceLock<Regex> = OnceLock::new();
     let re = R.get_or_init(|| Regex::new(r"(?i)^.*\b(?:to|from|at)\b\s*-?\s*(.+)$").unwrap());
-    re.captures(details)
+    // Statements print "2547***123NAME" with no space between number and name.
+    let glued = GLUED.get_or_init(|| Regex::new(r"(\*{3}\d{3})([A-Za-z])").unwrap());
+    let details = glued.replace_all(details, "$1 $2");
+    re.captures(&details)
         .map(|c| c[1].trim().to_string())
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| details.trim().to_string())

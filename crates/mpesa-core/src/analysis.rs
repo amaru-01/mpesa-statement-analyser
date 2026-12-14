@@ -52,6 +52,36 @@ pub struct Report {
     pub total_in: Decimal,
     pub total_out: Decimal,
     pub balance_check: BalanceCheck,
+    pub summary_check: Option<SummaryCheck>,
+}
+
+impl Report {
+    /// Compare against the SUMMARY `TOTAL:` (paid in, paid out) from the statement.
+    pub fn check_summary(&mut self, stated: (Decimal, Decimal)) {
+        let parsed_in = self.rows.iter().map(|r| r.tx.paid_in).sum();
+        let parsed_out = self.rows.iter().map(|r| r.tx.withdrawn).sum();
+        self.summary_check = Some(SummaryCheck {
+            stated_in: stated.0,
+            stated_out: stated.1,
+            parsed_in,
+            parsed_out,
+        });
+    }
+}
+
+/// The statement's own SUMMARY `TOTAL:` compared with the rows we parsed.
+#[derive(Debug, Clone)]
+pub struct SummaryCheck {
+    pub stated_in: Decimal,
+    pub stated_out: Decimal,
+    pub parsed_in: Decimal,
+    pub parsed_out: Decimal,
+}
+
+impl SummaryCheck {
+    pub fn matches(&self) -> bool {
+        self.stated_in == self.parsed_in && self.stated_out == self.parsed_out
+    }
 }
 
 #[derive(Debug, Clone, Default)]
@@ -66,22 +96,47 @@ fn sorted(m: BTreeMap<String, Total>) -> Vec<(String, Total)> {
     v
 }
 
-/// Check that each balance follows from the previous one. Works for statements
-/// listed oldest-first or newest-first; the orientation with fewer errors wins.
+/// Check that balances follow from the amounts. Rows sharing a completion time
+/// (e.g. a payment and its fee) can be listed in either order, so the check works
+/// per timestamp: the running balance plus the group's net change must equal one
+/// of the group's printed balances. Works for oldest-first and newest-first.
 fn balance_check(all: &[Transaction]) -> BalanceCheck {
     if all.len() < 2 {
         return BalanceCheck::default();
     }
-    let mism = |rows: &[&Transaction]| {
-        rows.windows(2)
-            .filter(|w| w[0].balance + w[1].paid_in - w[1].withdrawn != w[1].balance)
-            .count()
-    };
-    let fwd: Vec<&Transaction> = all.iter().collect();
-    let rev: Vec<&Transaction> = all.iter().rev().collect();
+    let mut rows: Vec<&Transaction> = all.iter().collect();
+    if rows[0].time > rows[rows.len() - 1].time {
+        rows.reverse();
+    }
+    let (mut running, mut checked, mut mismatches) = (None::<Decimal>, 0, 0);
+    for group in rows.chunk_by(|a, b| a.time == b.time) {
+        let delta = |t: &Transaction| t.paid_in - t.withdrawn;
+        let net: Decimal = group.iter().map(|t| delta(t)).sum();
+        let has = |v: Decimal| group.iter().any(|t| t.balance == v);
+        let start = running.or_else(|| {
+            group
+                .iter()
+                .map(|t| t.balance - delta(t))
+                .find(|c| has(*c + net))
+        });
+        match start {
+            Some(s) if has(s + net) => {
+                if running.is_some() {
+                    checked += 1;
+                }
+                running = Some(s + net);
+            }
+            Some(_) => {
+                checked += 1;
+                mismatches += 1;
+                running = group.last().map(|t| t.balance);
+            }
+            None => running = group.last().map(|t| t.balance),
+        }
+    }
     BalanceCheck {
-        rows_checked: all.len() - 1,
-        mismatches: mism(&fwd).min(mism(&rev)),
+        rows_checked: checked,
+        mismatches,
     }
 }
 
@@ -169,5 +224,6 @@ pub fn analyse(all: Vec<Transaction>, skipped: Vec<String>, rules: &Rules) -> Re
         total_in,
         total_out,
         balance_check,
+        summary_check: None,
     }
 }

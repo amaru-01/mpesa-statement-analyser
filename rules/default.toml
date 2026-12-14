@@ -10,6 +10,8 @@
 [fees]
 # Withdrawn rows whose details contain one of these are counted as transaction fees.
 keywords = ["charge", "fee"]
+# "Recharge for Customer" (airtime) contains "charge" but is not a fee.
+exclude = ["recharge"]
 
 [fuliza]
 # Paid-in rows matching these are Fuliza draws (borrowed money, not income).
@@ -77,7 +79,7 @@ keywords = ["business payment from", "salary", "payroll"]
 [[category]]
 name = "Pochi la Biashara"
 direction = "out"
-keywords = ["small business"]
+keywords = ["small business", "smallbusiness"]
 
 [[category]]
 name = "Bills (Pay Bill)"

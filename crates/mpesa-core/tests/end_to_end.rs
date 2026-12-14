@@ -30,7 +30,7 @@ fn totals_and_checks() {
     let r = report_from(TEXT);
     assert_eq!(r.ignored_not_completed, 1);
     assert_eq!(r.rows.len(), 24);
-    assert_eq!(r.balance_check.rows_checked, 24);
+    assert!(r.balance_check.rows_checked > 10);
     assert_eq!(r.balance_check.mismatches, 0);
     // In: 20,000 + 30,000 salary + 3,000 deposit. The Fuliza draw is not income.
     assert_eq!(r.total_in, d("53000"));
@@ -139,4 +139,49 @@ fn csv_export_writes_files_and_neutralises_formulas() {
     let tx = std::fs::read_to_string(dir.join("transactions.csv")).unwrap();
     assert_eq!(tx.lines().count(), 25);
     std::fs::remove_dir_all(dir).ok();
+}
+
+// ---- Layout seen in real statements: one cell per line, "signed amount, balance" ----
+
+const REAL_LAYOUT: &str = include_str!("../../../tests/fixtures/synthetic_real_layout.txt");
+
+#[test]
+fn real_layout_rows_fees_and_summary_checksum() {
+    let p = parser::parse_statement_text(REAL_LAYOUT);
+    assert!(p.skipped.is_empty());
+    assert_eq!(p.transactions.len(), 14);
+    assert_eq!(p.summary_total, Some((d("50700"), d("9790"))));
+    let mut r = analyse(p.transactions, vec![], &Rules::default_rules());
+    r.check_summary((d("50700"), d("9790")));
+    assert!(r.summary_check.as_ref().unwrap().matches());
+    assert_eq!(r.balance_check.mismatches, 0);
+    // "Recharge for Customer" is airtime, not a fee; "FundsCharge" rows are fees.
+    assert_eq!((r.fees.amount, r.fees.count), (d("90"), 4));
+    assert_eq!(cat(&r, "Airtime & data"), d("100"));
+    assert_eq!(cat(&r, "Pochi la Biashara"), d("300"));
+    assert_eq!(cat(&r, "Bills (Pay Bill)"), d("1000"));
+    assert_eq!(cat(&r, "Cash withdrawal"), d("2000"));
+    assert_eq!(r.total_in, d("50700"));
+    assert!(
+        r.recipients
+            .iter()
+            .any(|(n, _)| n == "2547***333 TEST POCHI")
+    );
+}
+
+#[test]
+fn newest_first_order_also_reconciles() {
+    let p = parser::parse_statement_text(REAL_LAYOUT);
+    let mut rows = p.transactions;
+    rows.reverse();
+    let r = analyse(rows, vec![], &Rules::default_rules());
+    assert_eq!(r.balance_check.mismatches, 0);
+}
+
+#[test]
+fn summary_mismatch_is_detected() {
+    let p = parser::parse_statement_text(REAL_LAYOUT);
+    let mut r = analyse(p.transactions, vec![], &Rules::default_rules());
+    r.check_summary((d("50700"), d("9999")));
+    assert!(!r.summary_check.unwrap().matches());
 }

@@ -3,7 +3,7 @@
 //! The parser ignores line layout on purpose: PDF text extraction often splits
 //! cells or wraps `Details` unpredictably. Instead the text is flattened and cut
 //! at every `RECEIPT YYYY-MM-DD HH:MM:SS` anchor; each chunk must then end with
-//! `STATUS paid_in withdrawn balance`.
+//! `STATUS paid_in withdrawn balance` or `STATUS signed_amount balance`.
 
 use chrono::NaiveDateTime;
 use regex::Regex;
@@ -18,6 +18,16 @@ pub struct ParseOutcome {
     pub transactions: Vec<Transaction>,
     /// Anchors found whose row could not be read (receipt numbers only; no details).
     pub skipped: Vec<String>,
+    /// `TOTAL:` line of the SUMMARY table (paid in, paid out), if present.
+    pub summary_total: Option<(Decimal, Decimal)>,
+}
+
+/// The SUMMARY table ends with `TOTAL: <paid in> <paid out>`; used as a checksum.
+fn summary_total(flat: &str) -> Option<(Decimal, Decimal)> {
+    static R: OnceLock<Regex> = OnceLock::new();
+    let re = R.get_or_init(|| Regex::new(r"TOTAL:\s+([\d,]+\.\d{2})\s+([\d,]+\.\d{2})").unwrap());
+    let c = re.captures(flat)?;
+    Some((parse_amount(&c[1])?, parse_amount(&c[2])?))
 }
 
 fn anchor_re() -> &'static Regex {
@@ -31,7 +41,7 @@ fn body_re() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
     R.get_or_init(|| {
         Regex::new(
-            r"(?i)^(.*?)\s+(completed|failed|cancell?ed|pending|reversed)\s+(-?[\d,]+\.\d{2})\s+(-?[\d,]+\.\d{2})\s+(-?[\d,]+\.\d{2})",
+            r"(?i)^(.*?)\s+(completed|failed|cancell?ed|pending|reversed)\s+(-?[\d,]+\.\d{2})\s+(-?[\d,]+\.\d{2})(?:\s+(-?[\d,]+\.\d{2}))?",
         )
         .unwrap()
     })
@@ -49,7 +59,10 @@ pub fn parse_amount(s: &str) -> Option<Decimal> {
 pub fn parse_statement_text(text: &str) -> ParseOutcome {
     let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
     let anchors: Vec<_> = anchor_re().captures_iter(&flat).collect();
-    let mut out = ParseOutcome::default();
+    let mut out = ParseOutcome {
+        summary_total: summary_total(&flat),
+        ..Default::default()
+    };
 
     for (i, cap) in anchors.iter().enumerate() {
         let whole = cap.get(0).unwrap();
@@ -67,9 +80,24 @@ pub fn parse_statement_text(text: &str) -> ParseOutcome {
                 .replace_all(b[1].trim(), "")
                 .trim()
                 .to_string();
-            let paid_in = parse_amount(&b[3])?.abs();
-            let withdrawn = parse_amount(&b[4])?.abs();
-            let balance = parse_amount(&b[5])?;
+            // Two layouts exist: "Paid In, Withdrawn, Balance" (three amounts) and
+            // "signed amount, Balance" (two amounts; negative = withdrawn).
+            let (paid_in, withdrawn, balance) = match b.get(5) {
+                Some(bal) => (
+                    parse_amount(&b[3])?.abs(),
+                    parse_amount(&b[4])?.abs(),
+                    parse_amount(bal.as_str())?,
+                ),
+                None => {
+                    let amount = parse_amount(&b[3])?;
+                    let balance = parse_amount(&b[4])?;
+                    if amount.is_sign_negative() {
+                        (Decimal::ZERO, amount.abs(), balance)
+                    } else {
+                        (amount, Decimal::ZERO, balance)
+                    }
+                }
+            };
             Some(Transaction {
                 receipt: receipt.clone(),
                 time,
