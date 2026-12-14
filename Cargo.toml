@@ -1,0 +1,22 @@
+[workspace]
+resolver = "3"
+members = ["crates/mpesa-core", "crates/mpesa-cli"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+rust-version = "1.85"
+
+[workspace.dependencies]
+anyhow = "1"
+chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
+clap = { version = "4", features = ["derive"] }
+comfy-table = "7"
+csv = "1"
+lopdf = "0.48"
+regex = "1"
+rpassword = "7"
+rust_decimal = "1"
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"

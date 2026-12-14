@@ -1,0 +1,90 @@
+# mpesa-analyser
+
+Understand where your money goes, from your own M-Pesa statement. One small Rust
+program, **fully offline**: your statement and its password never leave your computer.
+
+It reads the Safaricom M-Pesa statement PDF (including password-locked ones) and shows:
+
+- spending by category
+- money in and out, month by month
+- top recipients
+- transaction fees paid
+- Fuliza use (drawn, repaid, fees, months used)
+- CSV export of everything
+
+## Use
+
+```sh
+cargo build --release
+./target/release/mpesa-analyser statement.pdf
+```
+
+If the PDF is locked you are asked for the password in the terminal (hidden, never
+stored, never sent anywhere). There is deliberately no `--password` flag, so it can't
+end up in your shell history.
+
+```sh
+mpesa-analyser statement.pdf --export out/     # also write CSV files into out/
+mpesa-analyser statement.pdf --top 25          # more recipients
+mpesa-analyser statement.pdf --rules my.toml   # your own categories
+mpesa-analyser --print-default-rules > my.toml # start from the built-in rules
+```
+
+`--export` writes `transactions.csv`, `categories.csv`, `monthly.csv`, `recipients.csv`.
+Text cells that begin with `= + - @` are prefixed with `'` so spreadsheets never run them as formulas.
+
+## Editing the categories
+
+Rules are plain TOML ([`rules/default.toml`](rules/default.toml)). Each rule is a name
+plus keywords matched (case-insensitive, "contains") against the row's *Details*. The
+first matching rule wins, so put specific rules above general ones:
+
+```toml
+[[category]]
+name = "Rent"
+direction = "out"          # "out", "in" or "any"
+keywords = ["house rent", "landlord"]
+```
+
+The same file controls which rows count as fees and as Fuliza draws/repayments.
+
+## How the numbers are defined
+
+- Only rows with status **Completed** are counted.
+- **Money in** excludes Fuliza draws (borrowed, not income). **Money out** excludes Fuliza
+  repayments (settling a loan, not spending) but includes fees.
+- Amounts use exact decimals, never floats.
+- **Balance check**: every balance must follow from the previous row. If rows were
+  misread or are missing, the report says so instead of quietly showing wrong totals.
+
+## Privacy
+
+No network code, no telemetry, no temp files. `*.pdf` and export folders are in
+`.gitignore`. **Never commit a real statement.** The only fixture in this repo
+(`tests/fixtures/`) is synthetic: fake names, fake numbers, fake receipts.
+
+## Status and limits
+
+- The parser was written against the documented column layout
+  (`Receipt No | Completion Time | Details | Status | Paid In | Withdrawn | Balance`) and a
+  synthetic statement. **Safaricom's exact wording and PDF text layout vary over time and
+  have not been verified against a real statement yet.** If your numbers look off, the balance
+  check will usually tell you; please open an issue describing the problem *without* pasting
+  real details.
+- The statement's SUMMARY table is not used as a checksum yet.
+- Scanned/image-only PDFs are not supported (no OCR).
+
+## Development
+
+```sh
+cargo test --workspace
+cargo run -p mpesa-core --example make_fixture   # rebuild the synthetic locked PDF (password: test1234)
+```
+
+Layout: `crates/mpesa-core` (parsing, rules, analysis, export), `crates/mpesa-cli`
+(the binary), `rules/default.toml`, `tests/fixtures` (synthetic only).
+Planned: browser version via WebAssembly, HTML report.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). Not affiliated with Safaricom. M-Pesa is a trademark of its owner.

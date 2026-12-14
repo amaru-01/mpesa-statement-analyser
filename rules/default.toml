@@ -1,0 +1,100 @@
+# Categorisation rules for mpesa-analyser.
+#
+# All matching is case-insensitive "contains" on the statement's Details text.
+# Copy this file, edit it, and pass it with:  mpesa-analyser statement.pdf --rules my-rules.toml
+#
+# Order matters: the first [[category]] that matches wins.
+
+# --- Structural detection (what kind of row is this?) -----------------------
+
+[fees]
+# Withdrawn rows whose details contain one of these are counted as transaction fees.
+keywords = ["charge", "fee"]
+
+[fuliza]
+# Paid-in rows matching these are Fuliza draws (borrowed money, not income).
+draw = ["overdraft of credit party"]
+# Withdrawn rows matching these are Fuliza repayments (not spending).
+repay = ["od loan repayment"]
+# A fee row mentioning one of these is also counted as a Fuliza fee.
+fee_markers = ["fuliza", "overdraft"]
+
+[reversals]
+keywords = ["reversal"]
+
+# --- Spending / income categories --------------------------------------------
+# direction: "out" (money sent), "in" (money received) or "any".
+
+[[category]]
+name = "Cash withdrawal"
+direction = "out"
+keywords = ["withdrawal at agent", "withdraw cash", "atm withdraw"]
+
+[[category]]
+name = "Cash deposit"
+direction = "in"
+keywords = ["deposit of funds at agent", "deposit at agent"]
+
+[[category]]
+name = "Airtime & data"
+direction = "out"
+keywords = ["airtime", "bundle purchase", "data bundles", "recharge for customer"]
+
+[[category]]
+name = "Utilities"
+direction = "out"
+keywords = ["kplc", "kenya power", "nairobi water", "water", "dstv", "gotv", "zuku", "safaricom home", "startimes", "faiba"]
+
+[[category]]
+name = "Transport"
+direction = "out"
+keywords = ["uber", "bolt", "little cab", "matatu", "sacco", "kenya railways", "shell", "total energies", "rubis", "petrol"]
+
+[[category]]
+name = "Groceries & shopping"
+direction = "out"
+keywords = ["naivas", "quickmart", "carrefour", "supermarket", "mini mart", "butchery", "chandarana", "eastmatt", "cleanshelf"]
+
+[[category]]
+name = "Food & dining"
+direction = "out"
+keywords = ["kfc", "java house", "restaurant", "cafe", "hotel", "pizza", "chicken", "glovo", "eatout"]
+
+[[category]]
+name = "Rent"
+direction = "out"
+keywords = ["house rent", "rent payment", "landlord", "caretaker"]
+
+[[category]]
+name = "Savings & loans"
+keywords = ["m-shwari", "mshwari", "kcb m-pesa", "kcb mpesa", "loop dpl", "ziidi", "fixed deposit"]
+
+[[category]]
+name = "Income"
+direction = "in"
+keywords = ["business payment from", "salary", "payroll"]
+
+[[category]]
+name = "Pochi la Biashara"
+direction = "out"
+keywords = ["small business"]
+
+[[category]]
+name = "Bills (Pay Bill)"
+direction = "out"
+keywords = ["pay bill"]
+
+[[category]]
+name = "Shops & merchants (Till)"
+direction = "out"
+keywords = ["merchant payment", "buy goods"]
+
+[[category]]
+name = "Sent to people"
+direction = "out"
+keywords = ["customer transfer to"]
+
+[[category]]
+name = "Received from people"
+direction = "in"
+keywords = ["funds received from", "customer transfer from"]

@@ -1,0 +1,202 @@
+use anyhow::{Context, Result, bail};
+use clap::Parser;
+use comfy_table::{Table, presets::UTF8_FULL_CONDENSED};
+use mpesa_core::{Report, Rules, analyse, export, parser, pdf};
+use rust_decimal::Decimal;
+use std::path::PathBuf;
+
+/// Analyse an M-Pesa statement locally. Nothing is uploaded; the PDF password is
+/// typed here and never stored.
+#[derive(Parser)]
+#[command(version, about)]
+struct Cli {
+    /// The statement PDF (or a .txt file with `--text`).
+    file: Option<PathBuf>,
+    /// Categorisation rules (TOML). Defaults to the built-in rules.
+    #[arg(long)]
+    rules: Option<PathBuf>,
+    /// Write transactions/categories/monthly/recipients CSV files into this folder.
+    #[arg(long, value_name = "DIR")]
+    export: Option<PathBuf>,
+    /// How many top recipients to show.
+    #[arg(long, default_value_t = 10)]
+    top: usize,
+    /// Treat FILE as already-extracted statement text instead of a PDF.
+    #[arg(long)]
+    text: bool,
+    /// Print the built-in rules (to copy and edit) and exit.
+    #[arg(long)]
+    print_default_rules: bool,
+}
+
+fn money(d: Decimal) -> String {
+    let s = format!("{:.2}", d.abs());
+    let (int, frac) = s.split_once('.').unwrap();
+    let mut out = String::new();
+    for (i, c) in int.chars().enumerate() {
+        if i > 0 && (int.len() - i) % 3 == 0 {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    format!(
+        "{}{out}.{frac}",
+        if d.is_sign_negative() && !d.is_zero() {
+            "-"
+        } else {
+            ""
+        }
+    )
+}
+
+fn load_text(cli: &Cli, file: &PathBuf) -> Result<String> {
+    let bytes = std::fs::read(file).with_context(|| format!("cannot read {}", file.display()))?;
+    if cli.text {
+        return Ok(String::from_utf8_lossy(&bytes).into_owned());
+    }
+    // Try without a password first (unlocked statements); only prompt if needed.
+    let mut pw = String::new();
+    for attempt in 0..3 {
+        match pdf::extract_text(&bytes, &pw)? {
+            pdf::Opened::Text(t) => return Ok(t),
+            pdf::Opened::NeedsPassword => {
+                if attempt > 0 {
+                    eprintln!("Wrong password, try again.");
+                }
+                pw = rpassword::prompt_password(
+                    "PDF password (hidden, used only on this computer): ",
+                )?;
+            }
+        }
+    }
+    bail!("could not unlock the PDF with the password given")
+}
+
+fn table(header: &[&str]) -> Table {
+    let mut t = Table::new();
+    t.load_preset(UTF8_FULL_CONDENSED).set_header(header);
+    t
+}
+
+fn print_report(r: &Report, top: usize) {
+    if let Some((a, b)) = r.period {
+        println!(
+            "Period: {} → {}",
+            a.format("%Y-%m-%d"),
+            b.format("%Y-%m-%d")
+        );
+    }
+    println!(
+        "{} completed transactions ({} not completed ignored)\nMoney in {}   Money out {}\n",
+        r.rows.len(),
+        r.ignored_not_completed,
+        money(r.total_in),
+        money(r.total_out)
+    );
+
+    let total_spend: Decimal = r.spending.iter().map(|(_, t)| t.amount).sum();
+    let mut t = table(&["Spending by category", "Count", "Amount", "%"]);
+    for (name, v) in &r.spending {
+        let pct = if total_spend.is_zero() {
+            Decimal::ZERO
+        } else {
+            v.amount * Decimal::from(100) / total_spend
+        };
+        t.add_row([
+            name.clone(),
+            v.count.to_string(),
+            money(v.amount),
+            format!("{:.1}", pct),
+        ]);
+    }
+    println!("{t}\n");
+
+    let mut t = table(&["Month", "In", "Out", "Net", "Fees", "Fuliza drawn"]);
+    for (m, v) in &r.months {
+        t.add_row([
+            m.clone(),
+            money(v.money_in),
+            money(v.money_out),
+            money(v.money_in - v.money_out),
+            money(v.fees),
+            money(v.fuliza_drawn),
+        ]);
+    }
+    println!("{t}\n");
+
+    let mut t = table(&["Top recipients", "Count", "Amount"]);
+    for (name, v) in r.recipients.iter().take(top) {
+        t.add_row([name.clone(), v.count.to_string(), money(v.amount)]);
+    }
+    println!("{t}\n");
+
+    let spent_and_fees = total_spend + r.fees.amount;
+    let fee_pct = if spent_and_fees.is_zero() {
+        Decimal::ZERO
+    } else {
+        r.fees.amount * Decimal::from(100) / spent_and_fees
+    };
+    println!(
+        "Fees paid: {} over {} charges ({:.2}% of money out)",
+        money(r.fees.amount),
+        r.fees.count,
+        fee_pct
+    );
+    let f = &r.fuliza;
+    println!(
+        "Fuliza: drawn {} ({}×), repaid {} ({}×), Fuliza fees {}; used in {} month(s)",
+        money(f.drawn.amount),
+        f.drawn.count,
+        money(f.repaid.amount),
+        f.repaid.count,
+        money(f.fees.amount),
+        f.months_used.len()
+    );
+    let c = &r.balance_check;
+    if c.rows_checked > 0 {
+        if c.mismatches == 0 {
+            println!("Balance check: all {} rows reconcile ✔", c.rows_checked);
+        } else {
+            println!(
+                "Balance check: {} of {} rows do NOT reconcile — some rows may be missing or misread",
+                c.mismatches, c.rows_checked
+            );
+        }
+    }
+    if !r.skipped_rows.is_empty() {
+        println!(
+            "Warning: {} row(s) could not be read: {}",
+            r.skipped_rows.len(),
+            r.skipped_rows.join(", ")
+        );
+    }
+}
+
+fn main() -> Result<()> {
+    let cli = Cli::parse();
+    if cli.print_default_rules {
+        print!("{}", mpesa_core::rules::DEFAULT_RULES);
+        return Ok(());
+    }
+    let Some(file) = cli.file.clone() else {
+        bail!("give a statement file (see --help)")
+    };
+    let rules = match &cli.rules {
+        Some(p) => Rules::from_toml(
+            &std::fs::read_to_string(p).with_context(|| format!("cannot read {}", p.display()))?,
+        )?,
+        None => Rules::default_rules(),
+    };
+    let text = load_text(&cli, &file)?;
+    let parsed = parser::parse_statement_text(&text);
+    if parsed.transactions.is_empty() {
+        bail!("no transactions found; is this an M-Pesa detailed statement?");
+    }
+    let report = analyse(parsed.transactions, parsed.skipped, &rules);
+    print_report(&report, cli.top);
+    if let Some(dir) = &cli.export {
+        export::write_all(&report, dir)?;
+        println!("\nCSV files written to {}", dir.display());
+    }
+    Ok(())
+}
