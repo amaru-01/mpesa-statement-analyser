@@ -1,0 +1,3 @@
+# getrandom (used by the PDF library) needs this backend to run in a browser.
+[target.wasm32-unknown-unknown]
+rustflags = ["--cfg", 'getrandom_backend="wasm_js"']

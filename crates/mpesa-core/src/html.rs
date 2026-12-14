@@ -131,7 +131,7 @@ fn stat(label: &str, value: &str, sub: &str) -> String {
     )
 }
 
-pub fn render(r: &Report) -> String {
+pub fn render_body(r: &Report) -> String {
     let period = r
         .period
         .map(|(a, b)| format!("{} → {}", a.format("%d %b %Y"), b.format("%d %b %Y")))
@@ -198,38 +198,7 @@ pub fn render(r: &Report) -> String {
     months.push_str("</tbody></table>");
 
     format!(
-        r#"<!doctype html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex">
-<title>M-Pesa statement report</title>
-<style>
-:root{{--bg:#f6f7f5;--card:#fff;--ink:#17201b;--muted:#66726b;--line:#e1e6e2;--in:#1f8a5b;--out:#d9722b;--accent:#1f8a5b;--bad:#b3261e}}
-@media(prefers-color-scheme:dark){{:root{{--bg:#101512;--card:#18201b;--ink:#e8efe9;--muted:#93a198;--line:#27322b;--in:#46c28a;--out:#f0944f;--accent:#46c28a;--bad:#ff8a80}}}}
-*{{box-sizing:border-box}}body{{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}}
-main{{max-width:980px;margin:0 auto;padding:28px 18px 60px}}
-h1{{font-size:26px;margin:0 0 2px}}h2{{font-size:17px;margin:0 0 14px}}
-.muted{{color:var(--muted);font-size:13px}}
-section{{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-top:18px}}
-.stats{{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:18px}}
-.stat{{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}}
-.num{{font-size:22px;font-weight:650;font-variant-numeric:tabular-nums}}
-.bar{{display:grid;grid-template-columns:minmax(120px,240px) 1fr minmax(150px,auto);gap:12px;align-items:center;padding:5px 0}}
-.lbl{{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
-.track{{background:var(--line);border-radius:6px;height:12px;overflow:hidden}}
-.fill{{height:100%;background:var(--accent);border-radius:6px}}
-.bars.out .fill{{background:var(--out)}}
-.val{{text-align:right;font-variant-numeric:tabular-nums}}
-svg{{width:100%;height:auto}}svg .grid{{stroke:var(--line)}}svg .axis{{fill:var(--muted);font-size:11px}}
-svg .in{{fill:var(--in)}}svg .out{{fill:var(--out)}}
-.legend{{display:flex;gap:16px;margin-bottom:6px}}.legend i{{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}}
-table{{width:100%;border-collapse:collapse;margin-top:14px;font-variant-numeric:tabular-nums}}
-th,td{{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line)}}th:first-child,td:first-child{{text-align:left}}th{{color:var(--muted);font-weight:500}}
-ul.checks{{list-style:none;padding:0;margin:0}}.checks li{{padding:3px 0}}.checks .ok::before{{content:"✔ ";color:var(--in)}}.checks .bad{{color:var(--bad)}}.checks .bad::before{{content:"⚠ "}}
-footer{{margin-top:26px}}
-@media(max-width:620px){{.bar{{grid-template-columns:1fr}}.val{{text-align:left}}}}
-</style></head><body><main>
-<h1>M-Pesa statement report</h1>
+        r#"<h1>M-Pesa statement report</h1>
 <div class="muted">{period} · {count} completed transactions · generated locally, nothing uploaded</div>
 <div class="stats">{stat_in}{stat_out}{stat_fees}{stat_fuliza}</div>
 <section><h2>Money in and out by month</h2>
@@ -240,7 +209,7 @@ footer{{margin-top:26px}}
 <section><h2>Checks</h2><ul class="checks">{checks}</ul></section>
 <footer class="muted">Contains personal data (recipient names and numbers). Keep this file private; do not share or commit it.
 Money in excludes Fuliza draws; money out excludes Fuliza repayments.</footer>
-</main></body></html>"#,
+"#,
         period = esc(&period),
         count = r.rows.len(),
         stat_in = stat("Money in", &money(r.total_in), "excl. Fuliza draws"),
@@ -266,6 +235,50 @@ Money in excludes Fuliza draws; money out excludes Fuliza repayments.</footer>
         categories = bars("Spending by category", &r.spending, 15, "out"),
         recipients = bars("Top recipients", &r.recipients, 12, "out"),
         checks = checks,
+    )
+}
+
+/// The report's stylesheet (shared by the standalone page and the browser app).
+pub const CSS: &str = r#":root{--bg:#f6f7f5;--card:#fff;--ink:#17201b;--muted:#66726b;--line:#e1e6e2;--in:#1f8a5b;--out:#d9722b;--accent:#1f8a5b;--bad:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#101512;--card:#18201b;--ink:#e8efe9;--muted:#93a198;--line:#27322b;--in:#46c28a;--out:#f0944f;--accent:#46c28a;--bad:#ff8a80}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:26px;margin:0 0 2px}h2{font-size:17px;margin:0 0 14px}
+.muted{color:var(--muted);font-size:13px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-top:18px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:18px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.num{font-size:22px;font-weight:650;font-variant-numeric:tabular-nums}
+.bar{display:grid;grid-template-columns:minmax(120px,240px) 1fr minmax(150px,auto);gap:12px;align-items:center;padding:5px 0}
+.lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.track{background:var(--line);border-radius:6px;height:12px;overflow:hidden}
+.fill{height:100%;background:var(--accent);border-radius:6px}
+.bars.out .fill{background:var(--out)}
+.val{text-align:right;font-variant-numeric:tabular-nums}
+svg{width:100%;height:auto}svg .grid{stroke:var(--line)}svg .axis{fill:var(--muted);font-size:11px}
+svg .in{fill:var(--in)}svg .out{fill:var(--out)}
+.legend{display:flex;gap:16px;margin-bottom:6px}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+table{width:100%;border-collapse:collapse;margin-top:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}th{color:var(--muted);font-weight:500}
+ul.checks{list-style:none;padding:0;margin:0}.checks li{padding:3px 0}.checks .ok::before{content:"✔ ";color:var(--in)}.checks .bad{color:var(--bad)}.checks .bad::before{content:"⚠ "}
+footer{margin-top:26px}
+@media(max-width:620px){.bar{grid-template-columns:1fr}.val{text-align:left}}"#;
+
+/// A complete standalone HTML document.
+pub fn render(r: &Report) -> String {
+    format!(
+        r#"<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>M-Pesa statement report</title>
+<style>
+{css}
+</style></head><body><main>
+{body}
+</main></body></html>"#,
+        css = CSS,
+        body = render_body(r),
     )
 }
 

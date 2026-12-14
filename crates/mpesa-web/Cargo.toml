@@ -1,0 +1,15 @@
+[package]
+name = "mpesa-web"
+description = "WebAssembly build of mpesa-core: analyse a statement entirely in the browser"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+mpesa-core = { path = "../mpesa-core" }
+wasm-bindgen = "0.2"

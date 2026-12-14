@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/mpesa-core", "crates/mpesa-cli"]
+members = ["crates/mpesa-core", "crates/mpesa-cli", "crates/mpesa-web"]
 
 [workspace.package]
 version = "0.1.0"
@@ -10,13 +10,18 @@ rust-version = "1.85"
 
 [workspace.dependencies]
 anyhow = "1"
-chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
+chrono = { version = "0.4", default-features = false, features = ["std"] }
 clap = { version = "4", features = ["derive"] }
 comfy-table = "7"
 csv = "1"
-lopdf = "0.48"
+lopdf = { version = "0.48", default-features = false, features = ["wasm_js"] }
 regex = "1"
 rpassword = "7"
 rust_decimal = "1"
 serde = { version = "1", features = ["derive"] }
 toml = "0.8"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = "debuginfo"
