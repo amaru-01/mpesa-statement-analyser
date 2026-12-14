@@ -11,11 +11,14 @@ fn safe(s: &str) -> String {
     }
 }
 
-/// Writes transactions.csv, categories.csv, monthly.csv and recipients.csv into `dir`.
-pub fn write_all(report: &Report, dir: &Path) -> Result<()> {
-    std::fs::create_dir_all(dir)?;
+fn to_string(w: csv::Writer<Vec<u8>>) -> Result<String> {
+    Ok(String::from_utf8(
+        w.into_inner().map_err(|e| e.into_error())?,
+    )?)
+}
 
-    let mut w = csv::Writer::from_path(dir.join("transactions.csv"))?;
+pub fn transactions_csv(report: &Report) -> Result<String> {
+    let mut w = csv::Writer::from_writer(Vec::new());
     w.write_record([
         "receipt",
         "time",
@@ -41,18 +44,27 @@ pub fn write_all(report: &Report, dir: &Path) -> Result<()> {
             &t.balance.to_string(),
         ])?;
     }
-    w.flush()?;
+    to_string(w)
+}
 
-    let mut w = csv::Writer::from_path(dir.join("categories.csv"))?;
+pub fn categories_csv(report: &Report) -> Result<String> {
+    let mut w = csv::Writer::from_writer(Vec::new());
     w.write_record(["direction", "category", "count", "amount"])?;
     for (dir_name, list) in [("out", &report.spending), ("in", &report.income)] {
         for (name, t) in list {
-            w.write_record([dir_name, name, &t.count.to_string(), &t.amount.to_string()])?;
+            w.write_record([
+                dir_name,
+                &safe(name),
+                &t.count.to_string(),
+                &t.amount.to_string(),
+            ])?;
         }
     }
-    w.flush()?;
+    to_string(w)
+}
 
-    let mut w = csv::Writer::from_path(dir.join("monthly.csv"))?;
+pub fn monthly_csv(report: &Report) -> Result<String> {
+    let mut w = csv::Writer::from_writer(Vec::new());
     w.write_record([
         "month",
         "money_in",
@@ -71,13 +83,33 @@ pub fn write_all(report: &Report, dir: &Path) -> Result<()> {
             &v.fuliza_drawn.to_string(),
         ])?;
     }
-    w.flush()?;
+    to_string(w)
+}
 
-    let mut w = csv::Writer::from_path(dir.join("recipients.csv"))?;
+pub fn recipients_csv(report: &Report) -> Result<String> {
+    let mut w = csv::Writer::from_writer(Vec::new());
     w.write_record(["recipient", "count", "amount"])?;
     for (name, t) in &report.recipients {
         w.write_record([&safe(name), &t.count.to_string(), &t.amount.to_string()])?;
     }
-    w.flush()?;
+    to_string(w)
+}
+
+/// All four CSV files as `(file name, contents)`, built in memory.
+pub fn all_csv(report: &Report) -> Result<Vec<(&'static str, String)>> {
+    Ok(vec![
+        ("transactions.csv", transactions_csv(report)?),
+        ("categories.csv", categories_csv(report)?),
+        ("monthly.csv", monthly_csv(report)?),
+        ("recipients.csv", recipients_csv(report)?),
+    ])
+}
+
+/// Writes the four CSV files into `dir` (command-line use only).
+pub fn write_all(report: &Report, dir: &Path) -> Result<()> {
+    std::fs::create_dir_all(dir)?;
+    for (name, body) in all_csv(report)? {
+        std::fs::write(dir.join(name), body)?;
+    }
     Ok(())
 }

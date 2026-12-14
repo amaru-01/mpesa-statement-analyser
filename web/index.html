@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Privacy lock: the browser itself refuses any request to another origin. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src data:; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>M-Pesa statement analyser (runs in your browser)</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<style id="report-css"></style>
+</head>
+<body>
+<main class="app">
+  <header>
+    <h1>M-Pesa statement analyser</h1>
+    <p class="lead">Drop your M-Pesa statement PDF and see where your money goes. It all happens in this
+      browser tab: your statement and its password are never uploaded.</p>
+    <p class="muted">Don't take our word for it: this page's security policy forbids any connection to other
+      sites, and you can switch off your internet before you drop the file.
+      <a href="https://github.com/amaru-01/mpesa-statement-analyser">Source code</a>.</p>
+  </header>
+
+  <section class="panel" id="input">
+    <label class="drop" id="drop" for="file" tabindex="0">
+      <strong id="drop-title">Drop the statement PDF here</strong>
+      <span class="muted" id="drop-sub">or click to choose a file</span>
+      <input type="file" id="file" accept="application/pdf,.pdf" hidden>
+    </label>
+    <div class="row">
+      <label for="pw">PDF password</label>
+      <input type="password" id="pw" autocomplete="off" spellcheck="false" placeholder="Leave empty if the PDF isn't locked">
+    </div>
+    <details>
+      <summary>Categories (advanced)</summary>
+      <p class="muted">Edit the rules, then analyse again. Keywords are matched against each transaction's details.</p>
+      <textarea id="rules" spellcheck="false" rows="12" aria-label="Categorisation rules (TOML)"></textarea>
+      <button type="button" class="link" id="reset-rules">Reset to built-in rules</button>
+    </details>
+    <div class="row actions">
+      <button type="button" id="go" disabled>Analyse</button>
+      <button type="button" class="secondary" id="sample">Try a sample (fake data)</button>
+    </div>
+    <p id="status" role="status" aria-live="polite"></p>
+  </section>
+
+  <div id="downloads" hidden>
+    <span class="muted">Download CSV:</span>
+    <button type="button" class="secondary" data-csv="transactions.csv">Transactions</button>
+    <button type="button" class="secondary" data-csv="categories.csv">Categories</button>
+    <button type="button" class="secondary" data-csv="monthly.csv">Monthly</button>
+    <button type="button" class="secondary" data-csv="recipients.csv">Recipients</button>
+  </div>
+  <div id="results"></div>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -68,6 +68,22 @@ recipients' names and numbers, so keep it private.* A live example:
 `--export` writes `transactions.csv`, `categories.csv`, `monthly.csv`, `recipients.csv`.
 Text cells that begin with `= + - @` are prefixed with `'` so spreadsheets never run them as formulas.
 
+## In the browser (no install)
+
+**https://amaru-01.github.io/mpesa-statement-analyser/**: drop the PDF, type its password and get the
+same report, with CSV downloads. The analysis runs in your browser tab through WebAssembly; the page
+has a Content-Security-Policy that forbids connections to any other site, so your statement and
+password cannot be sent anywhere (you can also switch off your internet first). Add `#sample` to the
+address to see it with fake data.
+
+Run it locally (needs Rust plus `rustup target add wasm32-unknown-unknown` and
+`cargo install wasm-bindgen-cli --version 0.2.130 --locked`):
+
+```sh
+bash scripts/build-web.sh
+python -m http.server 8080 --directory site   # then open http://localhost:8080
+```
+
 ## Editing the categories
 
 Rules are plain TOML ([`rules/default.toml`](rules/default.toml)). Each rule is a name
@@ -120,8 +136,8 @@ cargo run -p mpesa-core --example make_fixture   # rebuild the synthetic locked 
 ```
 
 Layout: `crates/mpesa-core` (parsing, rules, analysis, export), `crates/mpesa-cli`
-(the binary), `rules/default.toml`, `tests/fixtures` (synthetic only).
-Planned: browser version via WebAssembly.
+(the binary), `crates/mpesa-web` (browser build), `rules/default.toml`, `tests/fixtures` (synthetic only).
+`crates/mpesa-web` is the WebAssembly wrapper; `web/` is the page.
 
 ## Licence
 

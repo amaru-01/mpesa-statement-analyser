@@ -11,3 +11,4 @@
 
 # Generated reports contain personal data.
 /report*.html
+/site/
