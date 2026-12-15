@@ -58,6 +58,7 @@ mpesa-analyser statement.pdf --export out/       # also write CSV files into out
 mpesa-analyser statement.pdf --top 25            # more recipients
 mpesa-analyser statement.pdf --rules my.toml     # your own categories
 mpesa-analyser --print-default-rules > my.toml   # start from the built-in rules
+mpesa-analyser statement.pdf --show-unidentified --output my-statements/unidentified.txt   # masked list of rows no rule matched; check it before sharing
 ```
 
 ![HTML report, generated from fake sample data](docs/report-screenshot.png)

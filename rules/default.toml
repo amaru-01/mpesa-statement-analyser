@@ -69,17 +69,17 @@ keywords = ["house rent", "rent payment", "landlord", "caretaker"]
 
 [[category]]
 name = "Savings & loans"
-keywords = ["m-shwari", "mshwari", "kcb m-pesa", "kcb mpesa", "loop dpl", "ziidi", "fixed deposit"]
+keywords = ["m-shwari", "mshwari", "kcb m-pesa", "kcb mpesa", "kcb-mpesa", "loop dpl", "ziidi", "fixed deposit", "hustler fund", "loan repayment", "loan payment", "loan disbursement", "okoa jahazi"]
 
 [[category]]
 name = "Income"
 direction = "in"
-keywords = ["business payment from", "salary", "payroll"]
+keywords = ["business payment from", "salary", "payroll", "promotion payment", "promotion from"]
 
 [[category]]
 name = "Pochi la Biashara"
 direction = "out"
-keywords = ["small business", "smallbusiness"]
+keywords = ["small business", "smallbusiness", "pochi la biashara", "pochi"]
 
 [[category]]
 name = "Bills (Pay Bill)"
@@ -94,9 +94,20 @@ keywords = ["merchant payment", "buy goods"]
 [[category]]
 name = "Sent to people"
 direction = "out"
-keywords = ["customer transfer to"]
+# "Customer Transfer Fuliza M-Pesa to ..." is sending money funded by Fuliza.
+keywords = ["customer transfer to", "customer send money", "customer transfer fuliza", "offnet c2b transfer", "c2b transfer"]
+
+[[category]]
+name = "International transfers"
+direction = "in"
+keywords = ["international transfer"]
+
+[[category]]
+name = "Pochi & business payments received"
+direction = "in"
+keywords = ["small business withdrawal", "small business payment"]
 
 [[category]]
 name = "Received from people"
 direction = "in"
-keywords = ["funds received from", "customer transfer from"]
+keywords = ["funds received from", "customer transfer from", "transfer from", "customer payment to"]

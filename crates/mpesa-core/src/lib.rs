@@ -4,6 +4,7 @@ pub mod analysis;
 pub mod export;
 pub mod fmt;
 pub mod html;
+pub mod mask;
 pub mod model;
 pub mod parser;
 pub mod pdf;
