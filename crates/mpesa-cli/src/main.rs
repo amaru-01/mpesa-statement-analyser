@@ -4,7 +4,11 @@ use comfy_table::{Table, presets::UTF8_FULL_CONDENSED};
 use mpesa_core::fmt::money;
 use mpesa_core::{Report, Rules, analyse, export, html, parser, pdf};
 use rust_decimal::Decimal;
+use std::ffi::OsString;
 use std::path::PathBuf;
+use std::process::ExitCode;
+
+mod interactive;
 
 /// Analyse an M-Pesa statement locally. Nothing is uploaded; the PDF password is
 /// typed here and never stored.
@@ -37,13 +41,15 @@ struct Cli {
     print_default_rules: bool,
 }
 
-fn load_text(cli: &Cli, file: &PathBuf) -> Result<String> {
+type Ask<'a> = &'a dyn Fn(&str) -> std::io::Result<String>;
+
+fn load_text(cli: &Cli, file: &PathBuf, first_pw: String, ask: Ask) -> Result<String> {
     let bytes = std::fs::read(file).with_context(|| format!("cannot read {}", file.display()))?;
     if cli.text {
         return Ok(String::from_utf8_lossy(&bytes).into_owned());
     }
     // Try without a password first (unlocked statements); only prompt if needed.
-    let mut pw = String::new();
+    let mut pw = first_pw;
     for attempt in 0..3 {
         match pdf::extract_text(&bytes, &pw)? {
             pdf::Opened::Text(t) => return Ok(t),
@@ -51,9 +57,7 @@ fn load_text(cli: &Cli, file: &PathBuf) -> Result<String> {
                 if attempt > 0 {
                     eprintln!("Wrong password, try again.");
                 }
-                pw = rpassword::prompt_password(
-                    "PDF password (hidden, used only on this computer): ",
-                )?;
+                pw = ask("PDF password (hidden, used only on this computer): ")?;
             }
         }
     }
@@ -176,8 +180,7 @@ fn print_report(r: &Report, top: usize) {
     }
 }
 
-fn main() -> Result<()> {
-    let cli = Cli::parse();
+fn run(cli: Cli, first_pw: String, ask: Ask) -> Result<()> {
     if cli.print_default_rules {
         print!("{}", mpesa_core::rules::DEFAULT_RULES);
         return Ok(());
@@ -191,7 +194,7 @@ fn main() -> Result<()> {
         )?,
         None => Rules::default_rules(),
     };
-    let text = load_text(&cli, &file)?;
+    let text = load_text(&cli, &file, first_pw, ask)?;
     if let Some(p) = &cli.dump_text {
         let inside = std::fs::canonicalize(p.parent().unwrap_or(std::path::Path::new(".")))
             .map(|d| d.components().any(|c| c.as_os_str() == "my-statements"))
@@ -228,4 +231,55 @@ fn main() -> Result<()> {
         println!("\nCSV files written to {}", dir.display());
     }
     Ok(())
+}
+
+/// No arguments (double-click): ask for the file and code, write an HTML report next
+/// to the statement, and always wait for Enter so the window can be read.
+fn interactive_run() -> Result<()> {
+    println!("M-Pesa statement analyser: everything stays on this computer.\n");
+    let path = interactive::prompt_path()?;
+    if path.is_empty() {
+        bail!("no file given");
+    }
+    let file = PathBuf::from(path);
+    let code = interactive::prompt_secret(
+        "Statement code (the PDF password; hidden as you type; Enter if none): ",
+    )?;
+    let html = interactive::report_path(&file);
+    let args: Vec<OsString> = vec![
+        "mpesa-analyser".into(),
+        "--html".into(),
+        html.clone().into(),
+        "--".into(),
+        file.into(),
+    ];
+    println!();
+    run(
+        Cli::try_parse_from(args)?,
+        code,
+        &interactive::prompt_secret,
+    )
+}
+
+fn main() -> ExitCode {
+    if std::env::args_os().len() <= 1 {
+        let code = match interactive_run() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("\nError: {e:#}");
+                ExitCode::FAILURE
+            }
+        };
+        interactive::pause();
+        return code;
+    }
+    match run(Cli::parse(), String::new(), &|p| {
+        rpassword::prompt_password(p)
+    }) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("Error: {e:?}");
+            ExitCode::FAILURE
+        }
+    }
 }

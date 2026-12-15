@@ -50,3 +50,82 @@ fn writes_html_report() {
     assert!(h.contains("M-Pesa statement report"));
     std::fs::remove_file(f).ok();
 }
+
+const PDF: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../tests/fixtures/synthetic_statement.pdf"
+);
+
+/// Run with no arguments, feeding `input` to stdin (the double-click path).
+fn interactive(input: &str) -> std::process::Output {
+    use std::io::Write;
+    use std::process::Stdio;
+    let mut child = bin()
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.as_bytes())
+        .unwrap();
+    child.wait_with_output().unwrap()
+}
+
+#[test]
+fn no_args_prompts_writes_report_and_waits() {
+    let dir = std::env::temp_dir().join(format!("mpesa-interactive-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let pdf = dir.join("my statement.pdf");
+    std::fs::copy(PDF, &pdf).unwrap();
+    // Quoted path, as dragging a file into the window produces; then the code; then Enter.
+    let out = interactive(&format!("\"{}\"\ntest1234\n\n", pdf.display()));
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success(),
+        "{stdout}\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let report = dir.join("my statement-report.html");
+    assert!(report.exists(), "{stdout}");
+    assert!(stdout.contains("my statement-report.html"));
+    assert!(stdout.contains("Press Enter to close"));
+    assert!(!stdout.contains("test1234"));
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[test]
+fn no_args_error_still_waits_for_enter() {
+    let out = interactive("no-such-file.pdf\n\n\n");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success());
+    assert!(stderr.contains("cannot read"), "{stderr}");
+    assert!(stdout.contains("Press Enter to close"));
+}
+
+#[test]
+fn no_args_wrong_code_fails_then_waits() {
+    let dir = std::env::temp_dir().join(format!("mpesa-badcode-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let pdf = dir.join("s.pdf");
+    std::fs::copy(PDF, &pdf).unwrap();
+    let out = interactive(&format!(
+        "{}\nwrong\nwrong\nwrong\nwrong\n\n",
+        pdf.display()
+    ));
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stdout).contains("Press Enter to close"));
+    assert!(!dir.join("s-report.html").exists());
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[test]
+fn with_args_error_does_not_pause() {
+    let out = bin().arg("no-such-file.pdf").output().unwrap();
+    assert!(!out.status.success());
+    assert!(!String::from_utf8_lossy(&out.stdout).contains("Press Enter"));
+}
