@@ -20,10 +20,11 @@ const KEEP_CAPS: &[&str] = &[
 
 fn marker_re() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
-    // A marker word, or "to"/"from" glued to the end of the previous word
-    // (statements print e.g. "MPesato"): everything after it is a person or account.
+    // 1: a marker word. 2: "to"/"from" glued to the end of the previous word (statements
+    // print e.g. "MPesato"). 3: "to"/"from" glued to a capitalised next word ("toCustomer").
     R.get_or_init(|| {
-        Regex::new(r"(?i)(?:\b(?:to|from|at|by|for)\b|(?:to|from)(?:\s|-|\*|\d|$))").unwrap()
+        Regex::new(r"(?i)\b(to|from|at|by|for)\b|(to|from)(?:\s|-|\*|\d|$)|(?-i:(to|from)[A-Z])")
+            .unwrap()
     })
 }
 
@@ -36,14 +37,11 @@ fn marker_re() -> &'static Regex {
 pub fn mask_details(details: &str) -> String {
     let flat = details.split_whitespace().collect::<Vec<_>>().join(" ");
     let mut end = flat.len();
-    if let Some(m) = marker_re().find(&flat) {
-        // Keep the marker word itself; drop the separator that closed it.
-        let mut e = m.end();
-        while e > m.start() && !flat.is_char_boundary(e) {
-            e -= 1;
+    if let Some(c) = marker_re().captures(&flat) {
+        // End of the marker word itself (not the separator or glued letter after it).
+        if let Some(g) = (1..=3).filter_map(|i| c.get(i)).next() {
+            end = g.end();
         }
-        let tail = flat[m.start()..e].trim_end_matches(|c: char| !c.is_alphabetic());
-        end = m.start() + tail.len();
     }
     let mut words: Vec<String> = Vec::new();
     let mut cut = false;
@@ -192,6 +190,14 @@ mod tests {
         for bad in ["Zed", "Madeup", "2547"] {
             assert!(!m.contains(bad));
         }
+    }
+
+    #[test]
+    fn marker_glued_to_next_word_is_cut() {
+        assert_eq!(
+            mask_details("Small Business Payment toCustomer via Zed Madeup from Zed Madeup"),
+            "Small Business Payment NAME"
+        );
     }
 
     #[test]

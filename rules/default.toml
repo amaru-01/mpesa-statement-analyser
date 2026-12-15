@@ -105,7 +105,7 @@ keywords = ["international transfer"]
 [[category]]
 name = "Pochi & business payments received"
 direction = "in"
-keywords = ["small business withdrawal", "small business payment to customer"]
+keywords = ["small business withdrawal", "small business payment"]
 
 [[category]]
 name = "Received from people"

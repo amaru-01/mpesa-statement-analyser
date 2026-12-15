@@ -15,6 +15,7 @@ TST1000010 2024-06-03 10:00:00 Transfer from 2547***005 TEST PERSON Completed 70
 TST1000011 2024-06-03 11:00:00 Customer Payment to 2547***006 TEST PERSON Completed 80.00 0.00 1,000.00
 TST1000012 2024-06-03 12:00:00 Small Business Withdrawal from Business Account to 2547***007 TEST PERSON Completed 90.00 0.00 1,090.00
 TST1000013 2024-06-03 13:00:00 Small Business Payment to Customer via 2547***008 TEST PERSON Completed 15.00 0.00 1,105.00
+TST1000017 2024-06-04 08:00:00 Small Business Payment toCustomer via Zed Madeup from Zed Madeup Completed 12.00 0.00 1,142.00
 TST1000014 2024-06-03 14:00:00 Loan Payments to 2547***009 TEST PERSON Completed 25.00 0.00 1,130.00
 TST1000015 2024-06-03 15:00:00 Offnet C2B Transfer to 2547***010 TEST PERSON Completed 0.00 -35.00 1,095.00
 TST1000016 2024-06-03 16:00:00 Receive International Transfer From 123456 - TEST SENDER Original conversation ID is AB1234 Completed 500.00 0.00 1,595.00
@@ -51,6 +52,10 @@ fn common_wording_is_categorised() {
     );
     assert_eq!(
         category_of(&r, "TST1000013"),
+        "Pochi & business payments received"
+    );
+    assert_eq!(
+        category_of(&r, "TST1000017"),
         "Pochi & business payments received"
     );
     assert_eq!(category_of(&r, "TST1000014"), "Savings & loans");
