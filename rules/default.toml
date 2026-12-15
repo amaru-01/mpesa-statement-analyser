@@ -69,17 +69,17 @@ keywords = ["house rent", "rent payment", "landlord", "caretaker"]
 
 [[category]]
 name = "Savings & loans"
-keywords = ["m-shwari", "mshwari", "kcb m-pesa", "kcb mpesa", "loop dpl", "ziidi", "fixed deposit"]
+keywords = ["m-shwari", "mshwari", "kcb m-pesa", "kcb mpesa", "kcb-mpesa", "loop dpl", "ziidi", "fixed deposit", "hustler fund", "loan repayment", "loan disbursement", "okoa jahazi"]
 
 [[category]]
 name = "Income"
 direction = "in"
-keywords = ["business payment from", "salary", "payroll"]
+keywords = ["business payment from", "salary", "payroll", "promotion payment", "promotion from"]
 
 [[category]]
 name = "Pochi la Biashara"
 direction = "out"
-keywords = ["small business", "smallbusiness"]
+keywords = ["small business", "smallbusiness", "pochi la biashara", "pochi"]
 
 [[category]]
 name = "Bills (Pay Bill)"

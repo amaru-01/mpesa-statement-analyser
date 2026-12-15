@@ -36,6 +36,11 @@ struct Cli {
     /// `my-statements`, which git ignores). Contains personal data: never share it.
     #[arg(long, value_name = "FILE")]
     dump_text: Option<PathBuf>,
+    /// Print only masked information about rows the rules could not identify (digits
+    /// as #, names as NAME, no amounts or codes) plus row counts per category, so the
+    /// output is safe to paste when asking for new rules. Prints no other report.
+    #[arg(long, conflicts_with_all = ["html", "export", "dump_text"])]
+    show_unidentified: bool,
     /// Print the built-in rules (to copy and edit) and exit.
     #[arg(long)]
     print_default_rules: bool,
@@ -180,6 +185,39 @@ fn print_report(r: &Report, top: usize) {
     }
 }
 
+fn print_unidentified(report: &Report) {
+    let s = mpesa_core::mask::summarise(&report.rows);
+    println!(
+        "{} completed rows, {} not completed ignored, {} unreadable",
+        report.rows.len(),
+        report.ignored_not_completed,
+        report.skipped_rows.len()
+    );
+    let mut t = table(&["Category", "Rows"]);
+    for (name, n) in &s.per_category {
+        t.add_row([name.clone(), n.to_string()]);
+    }
+    println!("\n{t}");
+    let mut t = table(&["Kind", "Rows"]);
+    for (name, n) in &s.per_kind {
+        t.add_row([name.to_string(), n.to_string()]);
+    }
+    println!("\n{t}");
+    if s.unidentified.is_empty() {
+        println!("\nNo unidentified rows: every row matched a category rule.");
+        return;
+    }
+    let mut t = table(&["Unidentified wording (masked)", "Direction", "Rows"]);
+    for u in &s.unidentified {
+        t.add_row([
+            u.wording.clone(),
+            u.direction.to_string(),
+            u.count.to_string(),
+        ]);
+    }
+    println!("\n{t}");
+}
+
 fn run(cli: Cli, first_pw: String, ask: Ask) -> Result<()> {
     if cli.print_default_rules {
         print!("{}", mpesa_core::rules::DEFAULT_RULES);
@@ -217,6 +255,10 @@ fn run(cli: Cli, first_pw: String, ask: Ask) -> Result<()> {
     let mut report = analyse(parsed.transactions, parsed.skipped, &rules);
     if let Some(t) = parsed.summary_total {
         report.check_summary(t);
+    }
+    if cli.show_unidentified {
+        print_unidentified(&report);
+        return Ok(());
     }
     print_report(&report, cli.top);
     if let Some(p) = &cli.html {

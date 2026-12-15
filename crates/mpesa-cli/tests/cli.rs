@@ -129,3 +129,36 @@ fn with_args_error_does_not_pause() {
     assert!(!out.status.success());
     assert!(!String::from_utf8_lossy(&out.stdout).contains("Press Enter"));
 }
+
+#[test]
+fn show_unidentified_prints_only_masked_wording() {
+    let dir = std::env::temp_dir().join(format!("mpesa-cli-unid-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("rows.txt");
+    std::fs::write(
+        &file,
+        "TST2000001 2024-06-02 10:00:00 Brand New Wording 4455 TESTPERSON Completed 0.00 -123.45 800.00\n\
+         TST2000002 2024-06-02 11:00:00 Funds received from - 2547****009 TEST SENDER Completed 77.00 0.00 877.00\n",
+    )
+    .unwrap();
+    let out = bin()
+        .arg(&file)
+        .args(["--text", "--show-unidentified"])
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success(), "{stdout}");
+    assert!(stdout.contains("Uncategorised (out)"));
+    assert!(stdout.contains("Brand New Wording #### NAME"));
+    for leaked in [
+        "TESTPERSON",
+        "TEST SENDER",
+        "TST2000001",
+        "123.45",
+        "4455",
+        "877.00",
+    ] {
+        assert!(!stdout.contains(leaked), "leaked {leaked}: {stdout}");
+    }
+    std::fs::remove_dir_all(dir).ok();
+}
