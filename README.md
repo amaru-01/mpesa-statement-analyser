@@ -17,7 +17,9 @@ It reads the Safaricom M-Pesa statement PDF (including password-locked ones) and
 
 **Download (no Rust needed), once the first version is released:** grab the file for your system from the
 [Releases page](https://github.com/amaru-01/mpesa-statement-analyser/releases), unpack it and run
-`mpesa-analyser` from a terminal. Check the download against `SHA256SUMS.txt` if you like.
+`mpesa-analyser` from a terminal, or on Windows just double-click `mpesa-analyser.exe`: it asks for
+the PDF (drag the file into the window) and the statement code, writes `<name>-report.html` next to
+the PDF, and waits for Enter before closing. Check the download against `SHA256SUMS.txt` if you like.
 
 | System | File |
 |---|---|
