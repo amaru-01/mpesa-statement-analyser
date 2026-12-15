@@ -14,43 +14,82 @@ use crate::model::{Classified, Kind};
 
 /// Capitalised words that are wording, not people.
 const KEEP_CAPS: &[&str] = &[
-    "OD", "ATM", "KCB", "NCBA", "SMS", "ID", "PIN", "B2C", "C2B", "M-PESA", "M-SHWARI", "KPLC",
+    "OD", "ATM", "KCB", "NCBA", "SMS", "ID", "PIN", "B2C", "C2B", "B2B", "M-PESA", "M-SHWARI",
+    "KPLC",
 ];
 
 fn marker_re() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
-    R.get_or_init(|| Regex::new(r"(?i)\b(to|from|at|by|for)\b").unwrap())
+    // A marker word, or "to"/"from" glued to the end of the previous word
+    // (statements print e.g. "MPesato"): everything after it is a person or account.
+    R.get_or_init(|| {
+        Regex::new(r"(?i)(?:\b(?:to|from|at|by|for)\b|(?:to|from)(?:\s|-|\*|\d|$))").unwrap()
+    })
 }
 
 /// Mask one Details string. Output contains no digits and no personal names.
+///
+/// Wording is kept only up to the first marker (see [`marker_re`]) or the first word
+/// containing a digit or `*` (phone numbers, paybill numbers, references); everything
+/// after that becomes `NAME`, whatever its capitalisation. Before that point, ALL-CAPS
+/// words are masked too.
 pub fn mask_details(details: &str) -> String {
     let flat = details.split_whitespace().collect::<Vec<_>>().join(" ");
-    let (head, has_tail) = match marker_re().find(&flat) {
-        Some(m) => (&flat[..m.end()], true),
-        None => (flat.as_str(), false),
-    };
-    let mut words: Vec<String> = head
-        .split(' ')
-        .filter(|w| !w.is_empty())
-        .map(mask_word)
-        .collect();
-    if has_tail {
+    let mut end = flat.len();
+    if let Some(m) = marker_re().find(&flat) {
+        // Keep the marker word itself; drop the separator that closed it.
+        let mut e = m.end();
+        while e > m.start() && !flat.is_char_boundary(e) {
+            e -= 1;
+        }
+        let tail = flat[m.start()..e].trim_end_matches(|c: char| !c.is_alphabetic());
+        end = m.start() + tail.len();
+    }
+    let mut words: Vec<String> = Vec::new();
+    let mut cut = false;
+    let mut pos = 0;
+    for w in flat.split(' ') {
+        let w_end = pos + w.len();
+        pos = w_end + 1;
+        if w_end > end {
+            cut = true;
+            break;
+        }
+        if has_ref(w) {
+            cut = true;
+            break;
+        }
+        words.push(mask_word(w));
+    }
+    if end < flat.len() {
+        cut = true;
+    }
+    if cut {
         words.push("NAME".to_string());
     }
     words.dedup_by(|a, b| a == "NAME" && b == "NAME");
     words.join(" ")
 }
 
+/// A word that is a number, phone, reference or account (contains a digit or `*`),
+/// except known wording acronyms such as `C2B`.
+fn has_ref(w: &str) -> bool {
+    (w.chars().any(|c| c.is_ascii_digit()) || w.contains('*')) && !keep_caps(w)
+}
+
+fn keep_caps(w: &str) -> bool {
+    let t = w.trim_matches(|c: char| !c.is_alphanumeric() && c != '-');
+    KEEP_CAPS.contains(&t)
+}
+
 fn mask_word(w: &str) -> String {
     let is_caps = w.chars().any(|c| c.is_alphabetic())
         && !w.chars().any(|c| c.is_lowercase())
         && w.chars().filter(|c| c.is_alphabetic()).count() >= 2;
-    if is_caps && !KEEP_CAPS.contains(&w.trim_matches(|c: char| !c.is_alphanumeric() && c != '-')) {
+    if is_caps && !keep_caps(w) {
         return "NAME".to_string();
     }
-    w.chars()
-        .map(|c| if c.is_ascii_digit() { '#' } else { c })
-        .collect()
+    w.to_string()
 }
 
 /// One unidentified wording and how often it occurs.
@@ -127,12 +166,32 @@ mod tests {
     }
 
     #[test]
-    fn masks_digits_and_caps_without_marker() {
+    fn cuts_at_first_reference_or_marker() {
         assert_eq!(
             mask_details("Some New Thing 4567 JANE"),
-            "Some New Thing #### NAME"
+            "Some New Thing NAME"
         );
         assert_eq!(mask_details("OD Loan Repayment"), "OD Loan Repayment");
+        assert_eq!(
+            mask_details("Offnet C2B Transfer to 2547***001 Anna Test"),
+            "Offnet C2B Transfer to NAME"
+        );
+    }
+
+    #[test]
+    fn glued_markers_and_title_case_names_are_masked() {
+        // The statement prints "MPesato" with no space; names are Title-case here.
+        let m = mask_details("Customer Transfer Fuliza MPesato - 2547***001 Zed Madeup");
+        assert_eq!(m, "Customer Transfer Fuliza MPesato NAME");
+        let m = mask_details("Customer Transfer Fuliza MPesato - Zed Madeup");
+        assert_eq!(m, "Customer Transfer Fuliza MPesato NAME");
+        let m = mask_details(
+            "Receive International Transfer From 123456 - Zed Madeup Original conversation ID is AB1234",
+        );
+        assert_eq!(m, "Receive International Transfer From NAME");
+        for bad in ["Zed", "Madeup", "2547"] {
+            assert!(!m.contains(bad));
+        }
     }
 
     #[test]

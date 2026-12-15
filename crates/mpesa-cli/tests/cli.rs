@@ -149,7 +149,7 @@ fn show_unidentified_prints_only_masked_wording() {
     let stdout = String::from_utf8_lossy(&out.stdout);
     assert!(out.status.success(), "{stdout}");
     assert!(stdout.contains("Uncategorised (out)"));
-    assert!(stdout.contains("Brand New Wording #### NAME"));
+    assert!(stdout.contains("Brand New Wording NAME"));
     for leaked in [
         "TESTPERSON",
         "TEST SENDER",
@@ -161,4 +161,37 @@ fn show_unidentified_prints_only_masked_wording() {
         assert!(!stdout.contains(leaked), "leaked {leaked}: {stdout}");
     }
     std::fs::remove_dir_all(dir).ok();
+}
+
+#[test]
+fn output_file_is_utf8_and_only_inside_my_statements() {
+    let base = std::env::temp_dir().join(format!("mpesa-cli-out-{}", std::process::id()));
+    let safe = base.join("my-statements");
+    std::fs::create_dir_all(&safe).unwrap();
+    let file = base.join("rows.txt");
+    std::fs::write(
+        &file,
+        "TST3000001 2024-06-02 10:00:00 Customer Transfer Fuliza MPesato - 2547***001 Zed Madeup Completed 0.00 -5.00 800.00\n",
+    )
+    .unwrap();
+    let ok = bin()
+        .arg(&file)
+        .args(["--text", "--show-unidentified", "--output"])
+        .arg(safe.join("u.txt"))
+        .output()
+        .unwrap();
+    assert!(ok.status.success());
+    let body = std::fs::read_to_string(safe.join("u.txt")).unwrap();
+    assert!(body.contains("Sent to people"));
+    for leaked in ["Zed", "Madeup", "2547", "TST3000001"] {
+        assert!(!body.contains(leaked), "leaked {leaked}");
+    }
+    let bad = bin()
+        .arg(&file)
+        .args(["--text", "--show-unidentified", "--output"])
+        .arg(base.join("u.txt"))
+        .output()
+        .unwrap();
+    assert!(!bad.status.success());
+    std::fs::remove_dir_all(base).ok();
 }

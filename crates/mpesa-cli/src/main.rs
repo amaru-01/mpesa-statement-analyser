@@ -41,6 +41,10 @@ struct Cli {
     /// output is safe to paste when asking for new rules. Prints no other report.
     #[arg(long, conflicts_with_all = ["html", "export", "dump_text"])]
     show_unidentified: bool,
+    /// With --show-unidentified: write that masked output to this plain UTF-8 file (inside
+    /// a folder named `my-statements`) instead of printing it. Check it before sharing.
+    #[arg(long, value_name = "FILE", requires = "show_unidentified")]
+    output: Option<PathBuf>,
     /// Print the built-in rules (to copy and edit) and exit.
     #[arg(long)]
     print_default_rules: bool,
@@ -185,10 +189,10 @@ fn print_report(r: &Report, top: usize) {
     }
 }
 
-fn print_unidentified(report: &Report) {
+fn unidentified_text(report: &Report) -> String {
     let s = mpesa_core::mask::summarise(&report.rows);
-    println!(
-        "{} completed rows, {} not completed ignored, {} unreadable",
+    let mut out = format!(
+        "{} completed rows, {} not completed ignored, {} unreadable\n",
         report.rows.len(),
         report.ignored_not_completed,
         report.skipped_rows.len()
@@ -197,15 +201,15 @@ fn print_unidentified(report: &Report) {
     for (name, n) in &s.per_category {
         t.add_row([name.clone(), n.to_string()]);
     }
-    println!("\n{t}");
+    out += &format!("\n{t}\n");
     let mut t = table(&["Kind", "Rows"]);
     for (name, n) in &s.per_kind {
         t.add_row([name.to_string(), n.to_string()]);
     }
-    println!("\n{t}");
+    out += &format!("\n{t}\n");
     if s.unidentified.is_empty() {
-        println!("\nNo unidentified rows: every row matched a category rule.");
-        return;
+        out += "\nNo unidentified rows: every row matched a category rule.\n";
+        return out;
     }
     let mut t = table(&["Unidentified wording (masked)", "Direction", "Rows"]);
     for u in &s.unidentified {
@@ -215,7 +219,15 @@ fn print_unidentified(report: &Report) {
             u.count.to_string(),
         ]);
     }
-    println!("\n{t}");
+    out += &format!("\n{t}\n");
+    out
+}
+
+/// Only `my-statements` (git-ignored) may receive files derived from a statement.
+fn inside_my_statements(p: &std::path::Path) -> bool {
+    std::fs::canonicalize(p.parent().unwrap_or(std::path::Path::new(".")))
+        .map(|d| d.components().any(|c| c.as_os_str() == "my-statements"))
+        .unwrap_or(false)
 }
 
 fn run(cli: Cli, first_pw: String, ask: Ask) -> Result<()> {
@@ -234,10 +246,7 @@ fn run(cli: Cli, first_pw: String, ask: Ask) -> Result<()> {
     };
     let text = load_text(&cli, &file, first_pw, ask)?;
     if let Some(p) = &cli.dump_text {
-        let inside = std::fs::canonicalize(p.parent().unwrap_or(std::path::Path::new(".")))
-            .map(|d| d.components().any(|c| c.as_os_str() == "my-statements"))
-            .unwrap_or(false);
-        if !inside {
+        if !inside_my_statements(p) {
             bail!("--dump-text must write inside a folder named my-statements (it is gitignored)");
         }
         std::fs::write(p, &text)?;
@@ -257,7 +266,19 @@ fn run(cli: Cli, first_pw: String, ask: Ask) -> Result<()> {
         report.check_summary(t);
     }
     if cli.show_unidentified {
-        print_unidentified(&report);
+        let text = unidentified_text(&report);
+        match &cli.output {
+            Some(p) => {
+                if !inside_my_statements(p) {
+                    bail!(
+                        "--output must write inside a folder named my-statements (it is gitignored)"
+                    );
+                }
+                std::fs::write(p, text)?;
+                println!("Masked output written to {} (plain UTF-8)", p.display());
+            }
+            None => print!("{text}"),
+        }
         return Ok(());
     }
     print_report(&report, cli.top);

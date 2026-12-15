@@ -9,6 +9,15 @@ TST1000004 2024-06-02 08:00:00 Promotion Payment from 700001 - TEST PROMOTER Com
 TST1000005 2024-06-02 09:00:00 KCB-Mpesa Loan Repayment Completed 0.00 -300.00 950.00
 TST1000006 2024-06-02 10:00:00 Totally Unknown Wording 12345 TEST NAME Completed 0.00 -10.00 940.00
 TST1000007 2024-06-02 11:00:00 Mystery Credit from 2547****002 TEST SENDER Completed 20.00 0.00 960.00
+TST1000008 2024-06-03 08:00:00 Customer Transfer Fuliza MPesato - 2547***003 Zed Madeup Completed 0.00 -50.00 910.00
+TST1000009 2024-06-03 09:00:00 Customer Send Money to 2547***004 TEST PERSON Completed 0.00 -60.00 850.00
+TST1000010 2024-06-03 10:00:00 Transfer from 2547***005 TEST PERSON Completed 70.00 0.00 920.00
+TST1000011 2024-06-03 11:00:00 Customer Payment to 2547***006 TEST PERSON Completed 80.00 0.00 1,000.00
+TST1000012 2024-06-03 12:00:00 Small Business Withdrawal from Business Account to 2547***007 TEST PERSON Completed 90.00 0.00 1,090.00
+TST1000013 2024-06-03 13:00:00 Small Business Payment to Customer via 2547***008 TEST PERSON Completed 15.00 0.00 1,105.00
+TST1000014 2024-06-03 14:00:00 Loan Payments to 2547***009 TEST PERSON Completed 25.00 0.00 1,130.00
+TST1000015 2024-06-03 15:00:00 Offnet C2B Transfer to 2547***010 TEST PERSON Completed 0.00 -35.00 1,095.00
+TST1000016 2024-06-03 16:00:00 Receive International Transfer From 123456 - TEST SENDER Original conversation ID is AB1234 Completed 500.00 0.00 1,595.00
 ";
 
 fn category_of(r: &mpesa_core::Report, receipt: &str) -> String {
@@ -32,6 +41,21 @@ fn common_wording_is_categorised() {
     assert_eq!(category_of(&r, "TST1000005"), "Savings & loans");
     assert_eq!(category_of(&r, "TST1000006"), "Uncategorised");
     assert_eq!(category_of(&r, "TST1000007"), "Other income");
+    assert_eq!(category_of(&r, "TST1000008"), "Sent to people");
+    assert_eq!(category_of(&r, "TST1000009"), "Sent to people");
+    assert_eq!(category_of(&r, "TST1000010"), "Received from people");
+    assert_eq!(category_of(&r, "TST1000011"), "Received from people");
+    assert_eq!(
+        category_of(&r, "TST1000012"),
+        "Pochi & business payments received"
+    );
+    assert_eq!(
+        category_of(&r, "TST1000013"),
+        "Pochi & business payments received"
+    );
+    assert_eq!(category_of(&r, "TST1000014"), "Savings & loans");
+    assert_eq!(category_of(&r, "TST1000015"), "Sent to people");
+    assert_eq!(category_of(&r, "TST1000016"), "International transfers");
 }
 
 #[test]
@@ -48,7 +72,7 @@ fn unidentified_summary_is_masked() {
         words,
         vec![
             ("in", "Mystery Credit from NAME"),
-            ("out", "Totally Unknown Wording ##### NAME"),
+            ("out", "Totally Unknown Wording NAME"),
         ]
     );
 }
